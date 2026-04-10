@@ -1,0 +1,46 @@
+# Root monorepo ignore file.
+# Git is managed only from this repository root for Back_tarjetas and Front_tarjetas.
+
+# Backend
+/Back_tarjetas/node_modules/
+/Back_tarjetas/dist/
+/Back_tarjetas/build/
+/Back_tarjetas/coverage/
+/Back_tarjetas/.env
+/Back_tarjetas/.env.local
+/Back_tarjetas/.env.development.local
+/Back_tarjetas/.env.test.local
+/Back_tarjetas/.env.production.local
+
+# Frontend
+/Front_tarjetas/node_modules/
+/Front_tarjetas/dist/
+/Front_tarjetas/build/
+/Front_tarjetas/coverage/
+/Front_tarjetas/.next/
+/Front_tarjetas/.nuxt/
+/Front_tarjetas/.svelte-kit/
+/Front_tarjetas/.parcel-cache/
+/Front_tarjetas/storybook-static/
+/Front_tarjetas/.env
+/Front_tarjetas/.env.local
+/Front_tarjetas/.env.development.local
+/Front_tarjetas/.env.test.local
+/Front_tarjetas/.env.production.local
+
+# Logs
+/Back_tarjetas/npm-debug.log*
+/Back_tarjetas/yarn-debug.log*
+/Back_tarjetas/yarn-error.log*
+/Back_tarjetas/pnpm-debug.log*
+/Back_tarjetas/*.log
+/Front_tarjetas/npm-debug.log*
+/Front_tarjetas/yarn-debug.log*
+/Front_tarjetas/yarn-error.log*
+/Front_tarjetas/pnpm-debug.log*
+/Front_tarjetas/*.log
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/

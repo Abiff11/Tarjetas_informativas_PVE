@@ -1,0 +1,114 @@
+// This entity mirrors the approved Bloque 1 card header and keeps business fields limited to the official format plus technical audit columns.
+import {
+  Check,
+  Column,
+  CreateDateColumn,
+  DeleteDateColumn,
+  Entity,
+  Index,
+  OneToMany,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+import { TarjetaVehiculo } from './tarjeta-vehiculo.entity';
+
+@Entity({ name: 'tarjetas_informativas' })
+@Index('idx_tarjetas_informativas_fecha', ['fecha'])
+@Index('idx_tarjetas_informativas_sector', ['sector'])
+@Index('idx_tarjetas_informativas_nomenclatura', ['nomenclatura'])
+@Check(
+  'chk_tarjetas_informativas_primer_respondiente_acompanantes_cantidad',
+  '"primer_respondiente_acompanantes_cantidad" >= 0',
+)
+export class TarjetaInformativa {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ type: 'varchar', length: 150 })
+  sector: string;
+
+  @Column({ type: 'date' })
+  fecha: string;
+
+  @Column({ name: 'hora_inicio', type: 'time' })
+  horaInicio: string;
+
+  @Column({ name: 'hora_termino', type: 'time', nullable: true })
+  horaTermino: string | null;
+
+  @Column({ type: 'varchar', length: 255 })
+  nomenclatura: string;
+
+  @Column({ type: 'text' })
+  lugar: string;
+
+  @Column({
+    name: 'primer_respondiente_grado',
+    type: 'varchar',
+    length: 50,
+    nullable: true,
+  })
+  primerRespondienteGrado: string | null;
+
+  @Column({ name: 'primer_respondiente_nombre', type: 'varchar', length: 200 })
+  primerRespondienteNombre: string;
+
+  @Column({
+    name: 'primer_respondiente_acompanantes_cantidad',
+    type: 'integer',
+    nullable: true,
+  })
+  primerRespondienteAcompanantesCantidad: number | null;
+
+  @Column({
+    name: 'primer_respondiente_unidad',
+    type: 'varchar',
+    length: 50,
+    nullable: true,
+  })
+  primerRespondienteUnidad: string | null;
+
+  @Column({ type: 'text' })
+  causalidad: string;
+
+  @Column({ type: 'text', nullable: true })
+  resultados: string | null;
+
+  @Column({ name: 'elabora_grado', type: 'varchar', length: 50, nullable: true })
+  elaboraGrado: string | null;
+
+  @Column({ name: 'elabora_nombre', type: 'varchar', length: 200 })
+  elaboraNombre: string;
+
+  @Column({
+    name: 'elabora_adscripcion',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  elaboraAdscripcion: string | null;
+
+  @CreateDateColumn({
+    name: 'created_at',
+    type: 'timestamptz',
+    default: () => 'CURRENT_TIMESTAMP',
+  })
+  createdAt: Date;
+
+  @UpdateDateColumn({
+    name: 'updated_at',
+    type: 'timestamptz',
+    default: () => 'CURRENT_TIMESTAMP',
+  })
+  updatedAt: Date;
+
+  @DeleteDateColumn({
+    name: 'deleted_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  deletedAt: Date | null;
+
+  @OneToMany(() => TarjetaVehiculo, (tarjetaVehiculo) => tarjetaVehiculo.tarjeta)
+  vehiculos: TarjetaVehiculo[];
+}
