@@ -108,6 +108,69 @@ export class CreateTarjetaDto {
   @IsString()
   elaboraAdscripcion?: string;
 
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  tipoAccidente?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  magnitudAccidente?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  personasInvolucradas?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  muertos?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  heridos?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  ilesos?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  tipoAcuerdo?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  motivoPuestaMp?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  observaciones?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  turno?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  unidad?: string;
+
   @ApiProperty({
     type: [CreateVehiculoDto],
     description: 'Lista de vehiculos involucrados',

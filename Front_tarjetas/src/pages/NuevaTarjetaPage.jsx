@@ -39,6 +39,9 @@ function createEmptyVehiculo(numeroVehiculo) {
     propietarioNombre: "",
     propietarioEdad: "",
     causalidad: "",
+    conductorSexo: "",
+    servicio: "",
+    sitioRazonSocial: "",
   };
 }
 
@@ -60,6 +63,17 @@ function createInitialForm(user) {
     elaboraGrado: "",
     elaboraNombre: user?.nombreCompleto ?? "",
     elaboraAdscripcion: "",
+    tipoAccidente: "",
+    magnitudAccidente: "",
+    personasInvolucradas: "",
+    muertos: "",
+    heridos: "",
+    ilesos: "",
+    tipoAcuerdo: "",
+    motivoPuestaMp: "",
+    observaciones: "",
+    turno: "",
+    unidad: "",
     vehiculos: [createEmptyVehiculo(1)],
   };
 }
@@ -235,6 +249,9 @@ function buildVehiculoPayload(vehiculo, index) {
     propietarioNombre: normalizeOptionalText(vehiculo.propietarioNombre),
     propietarioEdad: normalizeOptionalInteger(vehiculo.propietarioEdad),
     causalidad: normalizeRequiredText(vehiculo.causalidad),
+    conductorSexo: normalizeOptionalText(vehiculo.conductorSexo),
+    servicio: normalizeOptionalText(vehiculo.servicio),
+    sitioRazonSocial: normalizeOptionalText(vehiculo.sitioRazonSocial),
   });
 }
 
@@ -252,6 +269,17 @@ function buildPayload(form, user) {
     elaboraGrado: normalizeOptionalText(form.elaboraGrado),
     elaboraNombre: normalizeRequiredText(form.elaboraNombre),
     elaboraAdscripcion: normalizeOptionalText(form.elaboraAdscripcion),
+    tipoAccidente: normalizeOptionalText(form.tipoAccidente),
+    magnitudAccidente: normalizeOptionalText(form.magnitudAccidente),
+    personasInvolucradas: normalizeOptionalInteger(form.personasInvolucradas),
+    muertos: normalizeOptionalInteger(form.muertos),
+    heridos: normalizeOptionalInteger(form.heridos),
+    ilesos: normalizeOptionalInteger(form.ilesos),
+    tipoAcuerdo: normalizeOptionalText(form.tipoAcuerdo),
+    motivoPuestaMp: normalizeOptionalText(form.motivoPuestaMp),
+    observaciones: normalizeOptionalText(form.observaciones),
+    turno: normalizeOptionalText(form.turno),
+    unidad: normalizeOptionalText(form.unidad),
     vehiculos: form.vehiculos.map((vehiculo, index) =>
       buildVehiculoPayload(vehiculo, index),
     ),
@@ -456,6 +484,12 @@ export function NuevaTarjetaPage() {
       nextErrors.primerRespondienteAcompanantesCantidad =
         "La cantidad de acompanantes debe ser un entero.";
     }
+
+    ["personasInvolucradas", "muertos", "heridos", "ilesos"].forEach((field) => {
+      if (form[field] !== "" && normalizeOptionalInteger(form[field]) === undefined) {
+        nextErrors[field] = "Debe ser un entero válido.";
+      }
+    });
 
     if (form.vehiculos.length === 0) {
       nextErrors.vehiculos = "Debe existir al menos un vehiculo.";
@@ -746,6 +780,44 @@ export function NuevaTarjetaPage() {
         <section className="card form-card">
           <div className="section-header">
             <div>
+              <h3>Datos del accidente</h3>
+              <p>Campos estructurados operativos.</p>
+            </div>
+          </div>
+          <div className="form-grid form-grid--two">
+            <label className="form-group"><span className="form-label">Tipo de Accidente</span><input className="form-input" name="tipoAccidente" onChange={handleFieldChange} value={form.tipoAccidente} /></label>
+            <label className="form-group"><span className="form-label">Magnitud del Accidente</span><input className="form-input" name="magnitudAccidente" onChange={handleFieldChange} value={form.magnitudAccidente} /></label>
+            <label className="form-group"><span className="form-label">Turno</span><input className="form-input" name="turno" onChange={handleFieldChange} value={form.turno} /></label>
+            <label className="form-group"><span className="form-label">Unidad</span><input className="form-input" name="unidad" onChange={handleFieldChange} value={form.unidad} /></label>
+            <label className="form-group">
+              <span className="form-label">Personas Involucradas</span>
+              <input className="form-input" type="number" min="0" name="personasInvolucradas" onChange={handleFieldChange} value={form.personasInvolucradas} />
+              <FieldError message={errors.personasInvolucradas} />
+            </label>
+            <label className="form-group">
+              <span className="form-label">Muertos</span>
+              <input className="form-input" type="number" min="0" name="muertos" onChange={handleFieldChange} value={form.muertos} />
+              <FieldError message={errors.muertos} />
+            </label>
+            <label className="form-group">
+              <span className="form-label">Heridos</span>
+              <input className="form-input" type="number" min="0" name="heridos" onChange={handleFieldChange} value={form.heridos} />
+              <FieldError message={errors.heridos} />
+            </label>
+            <label className="form-group">
+              <span className="form-label">Ilesos</span>
+              <input className="form-input" type="number" min="0" name="ilesos" onChange={handleFieldChange} value={form.ilesos} />
+              <FieldError message={errors.ilesos} />
+            </label>
+            <label className="form-group"><span className="form-label">Tipo de Acuerdo</span><input className="form-input" name="tipoAcuerdo" onChange={handleFieldChange} value={form.tipoAcuerdo} /></label>
+            <label className="form-group"><span className="form-label">Motivo Puesta a disp. M.P.</span><textarea className="form-input form-input--textarea" name="motivoPuestaMp" onChange={handleFieldChange} value={form.motivoPuestaMp} /></label>
+            <label className="form-group"><span className="form-label">Observaciones</span><textarea className="form-input form-input--textarea" name="observaciones" onChange={handleFieldChange} value={form.observaciones} /></label>
+          </div>
+        </section>
+
+        <section className="card form-card">
+          <div className="section-header">
+            <div>
               <h3>Vehiculos involucrados</h3>
               <p>
                 Incluye multiples vehiculos y separa conductor y propietario.
@@ -861,6 +933,19 @@ export function NuevaTarjetaPage() {
                       onChange={(event) => handleVehiculoChange(index, event)}
                       value={vehiculo.estadoPlacas}
                     />
+                  </label>
+
+                  <label className="form-group">
+                    <span className="form-label">Sexo del conductor</span>
+                    <input className="form-input" name="conductorSexo" onChange={(e) => handleVehiculoChange(index, e)} value={vehiculo.conductorSexo} />
+                  </label>
+                  <label className="form-group">
+                    <span className="form-label">Servicio</span>
+                    <input className="form-input" name="servicio" onChange={(e) => handleVehiculoChange(index, e)} value={vehiculo.servicio} />
+                  </label>
+                  <label className="form-group">
+                    <span className="form-label">Sitio / Razón Social</span>
+                    <input className="form-input" name="sitioRazonSocial" onChange={(e) => handleVehiculoChange(index, e)} value={vehiculo.sitioRazonSocial} />
                   </label>
 
                   <label className="form-group">

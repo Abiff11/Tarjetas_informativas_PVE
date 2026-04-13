@@ -1,23 +1,5 @@
-const toneClassNames = {
-  success: "status-pill status-pill--success",
-  warning: "status-pill status-pill--warning",
-  danger: "status-pill status-pill--danger",
-};
-
-export function CardDetail({
-  activityFeed,
-  sectorSummary,
-  selectedCard,
-  summaryItems,
-}) {
-  const causalidadLabel =
-    (selectedCard?.vehiculos ?? [])
-      .map((vehicle) => vehicle.causalidad)
-      .filter(Boolean)
-      .join(" | ") ||
-    selectedCard?.causalidad ||
-    "";
-
+// El componente ahora renderiza la vista en formato narrativo plano respetando el dise\u00f1o de oficio
+export function CardDetail({ selectedCard }) {
   if (!selectedCard) {
     return (
       <section className="card empty-state">
@@ -31,145 +13,82 @@ export function CardDetail({
     );
   }
 
+  const formatFecha = (fechaStr) => {
+    if (!fechaStr) return "PENDIENTE";
+    // Forzamos "T12:00:00Z" para que no altere el d\u00eda por zonas horarias del cliente
+    const date = new Date(fechaStr + "T12:00:00Z");
+    const options = { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' };
+    return date.toLocaleDateString('es-MX', options).toUpperCase();
+  };
+
+  const buildPrimerRespondienteText = () => {
+    const grado = selectedCard.primerRespondienteGrado ? `${selectedCard.primerRespondienteGrado.toUpperCase()} ` : "";
+    const nombre = selectedCard.primerRespondiente ? selectedCard.primerRespondiente.toUpperCase() : "NO ESPECIFICADO";
+    const acompNum = typeof selectedCard.primerRespondienteAcompanantesCantidad === "number" ? selectedCard.primerRespondienteAcompanantesCantidad : 0;
+    
+    let acompLabel = "SIN ACOMPA\u00d1ANTES";
+    if (acompNum === 1) {
+      acompLabel = "CON UN MAS";
+    } else if (acompNum > 1) {
+      acompLabel = `CON ${acompNum} MAS`;
+    }
+
+    const unidad = selectedCard.primerRespondienteUnidad ? ` ABORDO DE LA UNIDAD ${selectedCard.primerRespondienteUnidad.toUpperCase()}` : "";
+    
+    return `${grado}${nombre} ${acompLabel}${unidad}.`;
+  };
+
   return (
     <div className="dashboard-grid">
-      <section className="card card--detail">
-        <div className="detail-header">
-          <div>
-            <p className="detail-kicker">{selectedCard.sector}</p>
-            <h2>{selectedCard.nomenclatura}</h2>
-            <p className="detail-subtitle">{selectedCard.lugar}</p>
-          </div>
-
-          <div className="detail-actions">
-            <button className="btn btn--secondary" type="button">
-              {selectedCard.fecha}
-            </button>
-            <button className="btn btn--primary" type="button">
-              {selectedCard.id}
-            </button>
-          </div>
+      <section className="card card--detail" style={{ fontFamily: "monospace", fontSize: "14px", lineHeight: "1.6", textTransform: "uppercase" }}>
+        
+        <div style={{ marginBottom: "2rem" }}>
+          <p>DIRECCI\u00d3N GENERAL DE LA POLIC\u00cdA VIAL ESTATAL</p>
+          <p>JEFATURA OPERATIVA</p>
+          <p>SECTOR: {selectedCard.sector}</p>
+          <p>FECHA: {formatFecha(selectedCard.fecha)}</p>
+          <p>HORA DE INICIO {selectedCard.horaInicio} HORAS</p>
+          <p>HORA DE TERMINO: {selectedCard.horaTermino || "PENDIENTE"}.</p>
+          <p>NOMENCLATURA: {selectedCard.nomenclatura}.</p>
+          <p>LUGAR {selectedCard.lugar}.</p>
+          <p>PRIMER RESPONDIENTE:</p>
+          <p>{buildPrimerRespondienteText()}</p>
         </div>
 
-        <div className="detail-grid">
-          <div className="detail-row">
-            <span>Fecha</span>
-            {selectedCard.fecha}
-          </div>
-          <div className="detail-row">
-            <span>Primer respondiente</span>
-            {selectedCard.primerRespondiente}
-          </div>
-          <div className="detail-row">
-            <span>Unidad</span>
-            {selectedCard.primerRespondienteUnidad ?? "No capturada"}
-          </div>
-          <div className="detail-row">
-            <span>Elabora</span>
-            {selectedCard.elaboraNombre}
-          </div>
+        <div style={{ marginBottom: "2rem" }}>
+          {selectedCard.vehiculos && selectedCard.vehiculos.map((v) => (
+            <div key={v.numeroVehiculo} style={{ marginBottom: "1.5rem" }}>
+              <p>VEHICULO {v.numeroVehiculo} {v.claseVehiculo}.</p>
+              <p>MARCA : {v.marca || "NO ESPECIFICADO"}</p>
+              <p>TIPO : {v.tipo || "NO ESPECIFICADO"}</p>
+              <p>COLOR : {v.color || "NO ESPECIFICADO"}</p>
+              <p>PLACAS : {v.placas || "SIN PLACAS"}</p>
+              <p>ESTADO {v.estadoPlacas || "NO ESPECIFICADO"}.</p>
+              <p>MODELO : {v.modelo || "NO ESPECIFICADO"}.</p>
+              <p>NUMERO DE SERIE: {v.numeroSerie || "NO ESPECIFICADO"}</p>
+              <p>CONDUCTOR: {v.conductorNombre || "NO ESPECIFICADO"}.</p>
+              <p>EDAD: {v.conductorEdad !== null && v.conductorEdad !== undefined ? v.conductorEdad : "NO ESPECIFICADA"} A\u00d1OS.</p>
+              <p>ESTADO CL\u00cdNICO: {v.estadoClinico || "NO ESPECIFICADO"}.</p>
+              <p>DA\u00d1OS: {v.danos || "SIN DA\u00d1OS REGISTRADOS"}</p>
+              <p>ESTIMADO DE DA\u00d1OS: ${v.estimadoDanos !== null && v.estimadoDanos !== undefined ? v.estimadoDanos : "0.00"}.</p>
+              <p>ASEGURADORA {v.aseguradora || "NO ESPECIFICADA"}.</p>
+              <p>DOMICILIO, {v.domicilio || "NO ESPECIFICADO"}</p>
+              <p>PROPIEDAD DEL C.{v.propietarioNombre || "NO ESPECIFICADO"} DE {v.propietarioEdad !== null && v.propietarioEdad !== undefined ? v.propietarioEdad : "NO ESPECIFICADA"} A\u00d1OS.</p>
+              <p>CAUSALIDAD: {v.causalidad || "NO ESPECIFICADA"}</p>
+            </div>
+          ))}
         </div>
 
-        <div className="content-grid">
-          <article className="surface-card">
-            <h3>Causalidad</h3>
-            <p>{causalidadLabel || "Sin causalidad registrada."}</p>
-          </article>
-
-          <article className="surface-card">
-            <h3>Resultado operativo</h3>
-            <p>{selectedCard.resultados ?? "Sin resultados registrados."}</p>
-          </article>
+        <div>
+          <p>CAUSALIDAD: {selectedCard.causalidad || "NO ESPECIFICADA"}</p>
+          <p>RESULTADOS: {selectedCard.resultados || "PENDIENTE"}.</p>
+          <br/>
+          <p>RESPETUOSAMENTE:</p>
+          <p>EL POLIC\u00cdA VIAL ESTATAL ADSCRITO AL {selectedCard.elaboraAdscripcion || "NO ESPECIFICADO"}</p>
+          <p>{selectedCard.elaboraGrado || ""} {selectedCard.elaboraNombre}.</p>
         </div>
 
-        <article className="surface-card">
-          <h3>Vehiculos relacionados</h3>
-          <div className="vehicle-grid">
-            {selectedCard.vehiculos.map((vehicle) => (
-              <div className="vehicle-card" key={vehicle.numeroVehiculo}>
-                <div className="vehicle-card__header">
-                  <strong>Vehiculo {vehicle.numeroVehiculo}</strong>
-                  <span>{vehicle.placas ?? "Sin placas"}</span>
-                </div>
-                <p>
-                  {vehicle.marca} {vehicle.tipo} · {vehicle.color}
-                </p>
-                <p>Conductor: {vehicle.conductorNombre ?? "No capturado"}</p>
-                <p>Estado clinico: {vehicle.estadoClinico ?? "No capturado"}</p>
-                <p>Domicilio: {vehicle.domicilio ?? "No capturado"}</p>
-                <p>Causalidad: {vehicle.causalidad ?? "No capturada"}</p>
-                <p>Danos: {vehicle.danos ?? "Sin danos registrados"}</p>
-              </div>
-            ))}
-          </div>
-        </article>
       </section>
-
-      <div className="stack-grid">
-        <section className="card">
-          <div className="card-header">
-            <h3>Resumen operativo</h3>
-            <span className="role-badge">Derivado de BD</span>
-          </div>
-
-          <div className="status-list">
-            {summaryItems.map((statusItem) => (
-              <div className="status-row" key={statusItem.label}>
-                <span>{statusItem.label}</span>
-                <strong className={toneClassNames[statusItem.tone]}>
-                  {statusItem.value}
-                </strong>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="card">
-          <div className="card-header">
-            <h3>Actividad reciente</h3>
-            <span className="link">Ultimos cambios</span>
-          </div>
-
-          <div className="timeline">
-            {activityFeed.map((activityItem) => (
-              <div
-                className="timeline-item"
-                key={`${activityItem.timestamp}-${activityItem.title}`}
-              >
-                <div className="timeline-dot" />
-                <div className="timeline-content">
-                  <div className="timeline-header">
-                    <strong>{activityItem.title}</strong>
-                    <span className="timeline-date">
-                      {activityItem.timestamp}
-                    </span>
-                  </div>
-                  <p>{activityItem.description}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="card">
-          <div className="card-header">
-            <h3>Sectores con mayor carga</h3>
-            <span className="link">Registros cargados</span>
-          </div>
-
-          <div className="ocupacion-list">
-            {sectorSummary.map((sectorItem) => (
-              <div className="ocupacion-item" key={sectorItem.name}>
-                <div className="encierro-name">{sectorItem.name}</div>
-                <div className="encierro-stats">
-                  <span>{sectorItem.cards} tarjetas</span>
-                  <span>{sectorItem.responseTime}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
     </div>
   );
 }

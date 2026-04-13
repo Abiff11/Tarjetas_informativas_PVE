@@ -22,6 +22,9 @@ export class TarjetaRealtimeVehiculoPayloadDto {
   propietarioNombre: string | null;
   propietarioEdad: number | null;
   causalidad: string | null;
+  conductorSexo: string | null;
+  servicio: string | null;
+  sitioRazonSocial: string | null;
 }
 
 export class TarjetaRealtimePayloadDto {
@@ -41,6 +44,17 @@ export class TarjetaRealtimePayloadDto {
   elaboraGrado: string | null;
   elaboraNombre: string;
   elaboraAdscripcion: string | null;
+  tipoAccidente: string | null;
+  magnitudAccidente: string | null;
+  personasInvolucradas: number | null;
+  muertos: number | null;
+  heridos: number | null;
+  ilesos: number | null;
+  tipoAcuerdo: string | null;
+  motivoPuestaMp: string | null;
+  observaciones: string | null;
+  turno: string | null;
+  unidad: string | null;
   createdAt: Date;
   updatedAt: Date;
   vehiculos: TarjetaRealtimeVehiculoPayloadDto[];
@@ -89,6 +103,20 @@ export function mapTarjetaToRealtimePayload(
       propietarioNombre: vehiculo.propietarioNombre,
       propietarioEdad: vehiculo.propietarioEdad,
       causalidad: vehiculo.causalidad ?? null,
+      conductorSexo: vehiculo.conductorSexo ?? null,
+      servicio: vehiculo.servicio ?? null,
+      sitioRazonSocial: vehiculo.sitioRazonSocial ?? null,
     })),
+    tipoAccidente: tarjeta.tipoAccidente ?? null,
+    magnitudAccidente: tarjeta.magnitudAccidente ?? null,
+    personasInvolucradas: tarjeta.personasInvolucradas ?? null,
+    muertos: tarjeta.muertos ?? null,
+    heridos: tarjeta.heridos ?? null,
+    ilesos: tarjeta.ilesos ?? null,
+    tipoAcuerdo: tarjeta.tipoAcuerdo ?? null,
+    motivoPuestaMp: tarjeta.motivoPuestaMp ?? null,
+    observaciones: tarjeta.observaciones ?? null,
+    turno: tarjeta.turno ?? null,
+    unidad: tarjeta.unidad ?? null,
   };
 }

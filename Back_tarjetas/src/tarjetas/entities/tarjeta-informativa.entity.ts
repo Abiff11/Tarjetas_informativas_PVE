@@ -93,6 +93,39 @@ export class TarjetaInformativa {
   })
   elaboraAdscripcion: string | null;
 
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  tipoAccidente: string | null;
+
+  @Column({ name: 'magnitud_accidente', type: 'varchar', length: 100, nullable: true })
+  magnitudAccidente: string | null;
+
+  @Column({ name: 'personas_involucradas', type: 'integer', nullable: true })
+  personasInvolucradas: number | null;
+
+  @Column({ type: 'integer', nullable: true })
+  muertos: number | null;
+
+  @Column({ type: 'integer', nullable: true })
+  heridos: number | null;
+
+  @Column({ type: 'integer', nullable: true })
+  ilesos: number | null;
+
+  @Column({ name: 'tipo_acuerdo', type: 'varchar', length: 150, nullable: true })
+  tipoAcuerdo: string | null;
+
+  @Column({ name: 'motivo_puesta_mp', type: 'text', nullable: true })
+  motivoPuestaMp: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  observaciones: string | null;
+
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  turno: string | null;
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  unidad: string | null;
+
   @CreateDateColumn({
     name: 'created_at',
     type: 'timestamptz',

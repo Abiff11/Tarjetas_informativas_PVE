@@ -94,6 +94,7 @@ function buildDatabaseOptions(readEnvValue: EnvValueReader): DataSourceOptions {
     migrationsTableName: 'typeorm_migrations',
     synchronize: true,
     ssl: sslEnabled ? { rejectUnauthorized: false } : false,
+    dropSchema: false,
   };
 }
 

@@ -198,7 +198,7 @@ export class TarjetasService {
     tarjetaId: string,
     vehiculoRepository: Repository<TarjetaVehiculo>,
   ): TarjetaVehiculo[] {
-    return vehiculos.map(({ causalidad, ...vehiculo }) =>
+    return vehiculos.map((vehiculo) =>
       vehiculoRepository.create({
         ...vehiculo,
         tarjetaId,
@@ -232,7 +232,6 @@ export class TarjetasService {
     }
 
     const vehiculosToSave = vehiculos.map((vehiculo) => {
-      const { causalidad, ...vehiculoData } = vehiculo;
       const existingVehiculo = existingVehiculosByNumero.get(
         vehiculo.numeroVehiculo,
       );
@@ -240,13 +239,13 @@ export class TarjetasService {
       if (existingVehiculo) {
         return vehiculoRepository.create({
           ...existingVehiculo,
-          ...vehiculoData,
+          ...vehiculo,
           tarjetaId,
         });
       }
 
       return vehiculoRepository.create({
-        ...vehiculoData,
+        ...vehiculo,
         tarjetaId,
       });
     });
@@ -339,7 +338,7 @@ export class TarjetasService {
     tarjeta.vehiculos = tarjeta.vehiculos.map((vehiculo) => ({
       ...vehiculo,
       causalidad:
-        vehiculoCausalidadesByNumero.get(vehiculo.numeroVehiculo) ?? null,
+        vehiculo.causalidad ?? vehiculoCausalidadesByNumero.get(vehiculo.numeroVehiculo) ?? null,
     }));
 
     if (vehiculoCausalidadesByNumero.size > 0) {

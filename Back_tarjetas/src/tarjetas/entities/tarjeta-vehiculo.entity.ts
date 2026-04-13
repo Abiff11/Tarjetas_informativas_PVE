@@ -125,7 +125,17 @@ export class TarjetaVehiculo {
   @Column({ name: 'propietario_edad', type: 'smallint', nullable: true })
   propietarioEdad: number | null;
 
-  causalidad?: string | null;
+  @Column({ type: 'text', nullable: true })
+  causalidad: string | null;
+
+  @Column({ name: 'conductor_sexo', type: 'varchar', length: 50, nullable: true })
+  conductorSexo: string | null;
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  servicio: string | null;
+
+  @Column({ name: 'sitio_razon_social', type: 'varchar', length: 255, nullable: true })
+  sitioRazonSocial: string | null;
 
   @CreateDateColumn({
     name: 'created_at',

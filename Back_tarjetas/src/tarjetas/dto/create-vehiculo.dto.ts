@@ -125,4 +125,19 @@ export class CreateVehiculoDto {
   @IsString()
   @IsNotEmpty()
   causalidad: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  conductorSexo?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  servicio?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  sitioRazonSocial?: string;
 }
