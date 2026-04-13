@@ -11,41 +11,61 @@ type SeedUserInput = {
   rol: UserRole;
 };
 
-function getRequiredEnvVar(name: string, fallbackName?: string): string {
+function getRequiredEnvVar(name: string, ...fallbackNames: string[]): string {
   const value = process.env[name]?.trim();
 
   if (value) {
     return value;
   }
 
-  const fallbackValue = fallbackName ? process.env[fallbackName]?.trim() : null;
+  const fallbackValue = fallbackNames
+    .map((fallbackName) => process.env[fallbackName]?.trim())
+    .find((currentValue) => Boolean(currentValue));
 
   if (fallbackValue) {
     return fallbackValue;
   }
 
-  const expectedVars = fallbackName ? `"${name}" or "${fallbackName}"` : `"${name}"`;
+  const expectedVars = [name, ...fallbackNames]
+    .map((envVarName) => `"${envVarName}"`)
+    .join(' or ');
 
   throw new Error(
     `Missing required environment variable ${expectedVars} for user seed.`,
   );
 }
 
-function getOptionalEnvVar(name: string, defaultValue: string): string {
+function getOptionalEnvVar(
+  name: string,
+  defaultValue: string,
+  ...fallbackNames: string[]
+): string {
   const value = process.env[name]?.trim();
 
-  return value || defaultValue;
+  if (value) {
+    return value;
+  }
+
+  const fallbackValue = fallbackNames
+    .map((fallbackName) => process.env[fallbackName]?.trim())
+    .find((currentValue) => Boolean(currentValue));
+
+  return fallbackValue || defaultValue;
 }
 
 function buildSeedUsers(): SeedUserInput[] {
   return [
     {
       nombreCompleto: getOptionalEnvVar(
-        'SEED_OFICIAL_NOMBRE_COMPLETO',
-        'Usuario Oficial Seed',
+        'SEED_OFICIAL_1_NOMBRE_COMPLETO',
+        'Ana Lucia Salgado Romero',
       ),
-      username: getOptionalEnvVar('SEED_OFICIAL_USERNAME', 'oficial.seed'),
+      username: getOptionalEnvVar(
+        'SEED_OFICIAL_1_USERNAME',
+        'oficial.ana.salgado',
+      ),
       password: getRequiredEnvVar(
+        'SEED_OFICIAL_1_PASSWORD',
         'SEED_OFICIAL_PASSWORD',
         'SEED_DEFAULT_PASSWORD',
       ),
@@ -53,15 +73,79 @@ function buildSeedUsers(): SeedUserInput[] {
     },
     {
       nombreCompleto: getOptionalEnvVar(
-        'SEED_CONSULTA_NOMBRE_COMPLETO',
-        'Usuario Consulta Seed',
+        'SEED_OFICIAL_2_NOMBRE_COMPLETO',
+        'Jose Manuel Cardenas Vega',
       ),
-      username: getOptionalEnvVar('SEED_CONSULTA_USERNAME', 'consulta.seed'),
+      username: getOptionalEnvVar(
+        'SEED_OFICIAL_2_USERNAME',
+        'oficial.jose.cardenas',
+      ),
       password: getRequiredEnvVar(
+        'SEED_OFICIAL_2_PASSWORD',
+        'SEED_DEFAULT_PASSWORD',
+      ),
+      rol: UserRole.OFICIAL,
+    },
+    {
+      nombreCompleto: getOptionalEnvVar(
+        'SEED_OFICIAL_3_NOMBRE_COMPLETO',
+        'Ricardo Ivan Mejia Torres',
+      ),
+      username: getOptionalEnvVar(
+        'SEED_OFICIAL_3_USERNAME',
+        'oficial.ricardo.mejia',
+      ),
+      password: getRequiredEnvVar(
+        'SEED_OFICIAL_3_PASSWORD',
+        'SEED_DEFAULT_PASSWORD',
+      ),
+      rol: UserRole.OFICIAL,
+    },
+    {
+      nombreCompleto: getOptionalEnvVar(
+        'SEED_CONSULTA_1_NOMBRE_COMPLETO',
+        'Mariana Fernanda Ruiz Lopez',
+      ),
+      username: getOptionalEnvVar(
+        'SEED_CONSULTA_1_USERNAME',
+        'consulta.mariana.ruiz',
+      ),
+      password: getRequiredEnvVar(
+        'SEED_CONSULTA_1_PASSWORD',
         'SEED_CONSULTA_PASSWORD',
         'SEED_DEFAULT_PASSWORD',
       ),
       rol: UserRole.CONSULTA,
+    },
+    {
+      nombreCompleto: getOptionalEnvVar(
+        'SEED_SUPERVISION_NOMBRE_COMPLETO',
+        'Claudia Patricia Herrera Soto',
+      ),
+      username: getOptionalEnvVar(
+        'SEED_SUPERVISION_USERNAME',
+        'supervision.claudia.herrera',
+      ),
+      password: getRequiredEnvVar(
+        'SEED_SUPERVISION_PASSWORD',
+        'SEED_DEFAULT_PASSWORD',
+      ),
+      rol: UserRole.SUPERVISION,
+    },
+    {
+      nombreCompleto: getOptionalEnvVar(
+        'SEED_DIRECTOR_NOMBRE_COMPLETO',
+        'Alejandro Martin Ponce Valdes',
+      ),
+      username: getOptionalEnvVar(
+        'SEED_DIRECTOR_USERNAME',
+        'director.alejandro.ponce',
+      ),
+      password: getRequiredEnvVar(
+        'SEED_DIRECTOR_PASSWORD',
+        'SEED_DEFAULT_PASSWORD',
+      ),
+      rol: UserRole.DIRECTOR,
     },
   ];
 }

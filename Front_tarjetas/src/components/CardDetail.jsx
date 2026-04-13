@@ -1,7 +1,7 @@
 const toneClassNames = {
-  success: 'status-pill status-pill--success',
-  warning: 'status-pill status-pill--warning',
-  danger: 'status-pill status-pill--danger',
+  success: "status-pill status-pill--success",
+  warning: "status-pill status-pill--warning",
+  danger: "status-pill status-pill--danger",
 };
 
 export function CardDetail({
@@ -10,6 +10,14 @@ export function CardDetail({
   selectedCard,
   summaryItems,
 }) {
+  const causalidadLabel =
+    (selectedCard?.vehiculos ?? [])
+      .map((vehicle) => vehicle.causalidad)
+      .filter(Boolean)
+      .join(" | ") ||
+    selectedCard?.causalidad ||
+    "";
+
   if (!selectedCard) {
     return (
       <section className="card empty-state">
@@ -50,11 +58,11 @@ export function CardDetail({
           </div>
           <div className="detail-row">
             <span>Primer respondiente</span>
-            {selectedCard.primerRespondienteNombre}
+            {selectedCard.primerRespondiente}
           </div>
           <div className="detail-row">
             <span>Unidad</span>
-            {selectedCard.primerRespondienteUnidad ?? 'No capturada'}
+            {selectedCard.primerRespondienteUnidad ?? "No capturada"}
           </div>
           <div className="detail-row">
             <span>Elabora</span>
@@ -65,12 +73,12 @@ export function CardDetail({
         <div className="content-grid">
           <article className="surface-card">
             <h3>Causalidad</h3>
-            <p>{selectedCard.causalidad}</p>
+            <p>{causalidadLabel || "Sin causalidad registrada."}</p>
           </article>
 
           <article className="surface-card">
             <h3>Resultado operativo</h3>
-            <p>{selectedCard.resultados ?? 'Sin resultados registrados.'}</p>
+            <p>{selectedCard.resultados ?? "Sin resultados registrados."}</p>
           </article>
         </div>
 
@@ -81,13 +89,16 @@ export function CardDetail({
               <div className="vehicle-card" key={vehicle.numeroVehiculo}>
                 <div className="vehicle-card__header">
                   <strong>Vehiculo {vehicle.numeroVehiculo}</strong>
-                  <span>{vehicle.placas ?? 'Sin placas'}</span>
+                  <span>{vehicle.placas ?? "Sin placas"}</span>
                 </div>
                 <p>
                   {vehicle.marca} {vehicle.tipo} · {vehicle.color}
                 </p>
-                <p>Conductor: {vehicle.conductorNombre ?? 'No capturado'}</p>
-                <p>Danos: {vehicle.danos ?? 'Sin danos registrados'}</p>
+                <p>Conductor: {vehicle.conductorNombre ?? "No capturado"}</p>
+                <p>Estado clinico: {vehicle.estadoClinico ?? "No capturado"}</p>
+                <p>Domicilio: {vehicle.domicilio ?? "No capturado"}</p>
+                <p>Causalidad: {vehicle.causalidad ?? "No capturada"}</p>
+                <p>Danos: {vehicle.danos ?? "Sin danos registrados"}</p>
               </div>
             ))}
           </div>
@@ -129,7 +140,9 @@ export function CardDetail({
                 <div className="timeline-content">
                   <div className="timeline-header">
                     <strong>{activityItem.title}</strong>
-                    <span className="timeline-date">{activityItem.timestamp}</span>
+                    <span className="timeline-date">
+                      {activityItem.timestamp}
+                    </span>
                   </div>
                   <p>{activityItem.description}</p>
                 </div>

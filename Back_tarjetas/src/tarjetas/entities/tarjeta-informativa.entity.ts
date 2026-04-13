@@ -51,7 +51,7 @@ export class TarjetaInformativa {
   primerRespondienteGrado: string | null;
 
   @Column({ name: 'primer_respondiente_nombre', type: 'varchar', length: 200 })
-  primerRespondienteNombre: string;
+  primerRespondiente: string;
 
   @Column({
     name: 'primer_respondiente_acompanantes_cantidad',
@@ -74,7 +74,12 @@ export class TarjetaInformativa {
   @Column({ type: 'text', nullable: true })
   resultados: string | null;
 
-  @Column({ name: 'elabora_grado', type: 'varchar', length: 50, nullable: true })
+  @Column({
+    name: 'elabora_grado',
+    type: 'varchar',
+    length: 50,
+    nullable: true,
+  })
   elaboraGrado: string | null;
 
   @Column({ name: 'elabora_nombre', type: 'varchar', length: 200 })
@@ -109,6 +114,9 @@ export class TarjetaInformativa {
   })
   deletedAt: Date | null;
 
-  @OneToMany(() => TarjetaVehiculo, (tarjetaVehiculo) => tarjetaVehiculo.tarjeta)
+  @OneToMany(
+    () => TarjetaVehiculo,
+    (tarjetaVehiculo) => tarjetaVehiculo.tarjeta,
+  )
   vehiculos: TarjetaVehiculo[];
 }

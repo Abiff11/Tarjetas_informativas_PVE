@@ -83,7 +83,7 @@ export class CreateVehiculoDto {
   @ApiPropertyOptional({ example: 'Sin lesiones' })
   @IsOptional()
   @IsString()
-  conductorEstadoClinico?: string;
+  estadoClinico?: string;
 
   @ApiPropertyOptional({ example: 'Dano en bumper frontal' })
   @IsOptional()
@@ -103,7 +103,7 @@ export class CreateVehiculoDto {
   @ApiPropertyOptional({ example: 'Av. Principal 123' })
   @IsOptional()
   @IsString()
-  propietarioDomicilio?: string;
+  domicilio?: string;
 
   @ApiPropertyOptional({ example: 'Maria Lopez' })
   @IsOptional()
@@ -117,4 +117,12 @@ export class CreateVehiculoDto {
   @Min(0)
   @Max(120)
   propietarioEdad?: number;
+
+  @ApiProperty({
+    example: 'No guardar la distancia de seguridad',
+    description: 'Causalidad atribuida al vehiculo dentro del formato',
+  })
+  @IsString()
+  @IsNotEmpty()
+  causalidad: string;
 }

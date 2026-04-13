@@ -1,15 +1,37 @@
 import { NavLink } from 'react-router-dom';
 
 export function Sidebar({
+  isDesktopViewport,
+  isDesktopVisible,
   isOpen,
   navigationSections,
   userProfile,
   onClose,
+  onDesktopHide,
+  onDesktopReveal,
   onLogout,
 }) {
   return (
     <>
-      <aside className={`sidebar ${isOpen ? 'sidebar--open' : ''}`}>
+      {isDesktopViewport ? (
+        <div
+          aria-hidden="true"
+          className="sidebar__hover-zone"
+          onMouseEnter={onDesktopReveal}
+        />
+      ) : null}
+
+      <aside
+        className={`sidebar ${isOpen ? 'sidebar--open' : ''} ${
+          isDesktopViewport && !isDesktopVisible ? 'sidebar--desktop-hidden' : ''
+        }`}
+        onMouseEnter={isDesktopViewport ? onDesktopReveal : undefined}
+        onMouseLeave={isDesktopViewport ? onDesktopHide : undefined}
+      >
+        <div className="sidebar__peek" aria-hidden="true">
+          <span className="sidebar__peek-icon">=</span>
+        </div>
+
         <div className="sidebar__logo">
           <div className="sidebar__brand-mark">PVE</div>
           <span className="sidebar__logo-text">Tarjetas Informativas</span>
@@ -53,7 +75,7 @@ export function Sidebar({
         </div>
       </aside>
 
-      {isOpen ? (
+      {!isDesktopViewport && isOpen ? (
         <button
           aria-label="Cerrar menu lateral"
           className="sidebar__overlay"

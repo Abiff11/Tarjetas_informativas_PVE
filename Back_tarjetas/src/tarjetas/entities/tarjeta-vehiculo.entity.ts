@@ -58,16 +58,31 @@ export class TarjetaVehiculo {
   @Column({ type: 'varchar', length: 20, nullable: true })
   placas: string | null;
 
-  @Column({ name: 'estado_placas', type: 'varchar', length: 100, nullable: true })
+  @Column({
+    name: 'estado_placas',
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+  })
   estadoPlacas: string | null;
 
   @Column({ type: 'smallint', nullable: true })
   modelo: number | null;
 
-  @Column({ name: 'numero_serie', type: 'varchar', length: 100, nullable: true })
+  @Column({
+    name: 'numero_serie',
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+  })
   numeroSerie: string | null;
 
-  @Column({ name: 'conductor_nombre', type: 'varchar', length: 200, nullable: true })
+  @Column({
+    name: 'conductor_nombre',
+    type: 'varchar',
+    length: 200,
+    nullable: true,
+  })
   conductorNombre: string | null;
 
   @Column({ name: 'conductor_edad', type: 'smallint', nullable: true })
@@ -79,7 +94,7 @@ export class TarjetaVehiculo {
     length: 100,
     nullable: true,
   })
-  conductorEstadoClinico: string | null;
+  estadoClinico: string | null;
 
   @Column({ type: 'text', nullable: true })
   danos: string | null;
@@ -97,7 +112,7 @@ export class TarjetaVehiculo {
   aseguradora: string | null;
 
   @Column({ name: 'propietario_domicilio', type: 'text', nullable: true })
-  propietarioDomicilio: string | null;
+  domicilio: string | null;
 
   @Column({
     name: 'propietario_nombre',
@@ -109,6 +124,8 @@ export class TarjetaVehiculo {
 
   @Column({ name: 'propietario_edad', type: 'smallint', nullable: true })
   propietarioEdad: number | null;
+
+  causalidad?: string | null;
 
   @CreateDateColumn({
     name: 'created_at',

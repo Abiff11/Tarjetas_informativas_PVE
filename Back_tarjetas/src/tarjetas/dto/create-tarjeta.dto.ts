@@ -4,7 +4,6 @@ import {
   IsArray,
   IsDateString,
   IsInt,
-  IsMilitaryTime,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -31,15 +30,16 @@ export class CreateTarjetaDto {
   fecha: string;
 
   @ApiProperty({
-    example: '08:30:00',
-    description: 'Hora de inicio del incidente',
+    example: '8:30 PM',
+    description: 'Hora de inicio del incidente en formato 12h o 24h',
   })
-  @IsMilitaryTime()
+  @IsString()
+  @IsNotEmpty()
   horaInicio: string;
 
-  @ApiPropertyOptional({ example: '10:45:00' })
+  @ApiPropertyOptional({ example: '10:45 AM' })
   @IsOptional()
-  @IsMilitaryTime()
+  @IsString()
   horaTermino?: string;
 
   @ApiProperty({
@@ -65,11 +65,11 @@ export class CreateTarjetaDto {
 
   @ApiProperty({
     example: 'Jose Garcia Martinez',
-    description: 'Nombre del primer respondiente',
+    description: 'Nombre completo del primer respondiente',
   })
   @IsString()
   @IsNotEmpty()
-  primerRespondienteNombre: string;
+  primerRespondiente: string;
 
   @ApiPropertyOptional({ example: 2 })
   @IsOptional()
@@ -82,14 +82,6 @@ export class CreateTarjetaDto {
   @IsOptional()
   @IsString()
   primerRespondienteUnidad?: string;
-
-  @ApiProperty({
-    example: 'Colision entre dos vehiculos',
-    description: 'Causalidad del incidente',
-  })
-  @IsString()
-  @IsNotEmpty()
-  causalidad: string;
 
   @ApiPropertyOptional({
     example: 'Sin lesionados, solo danos materiales',
@@ -105,7 +97,7 @@ export class CreateTarjetaDto {
 
   @ApiProperty({
     example: 'Carlos Rodriguez Lopez',
-    description: 'Nombre de quien elabora la tarjeta',
+    description: 'Nombre de quien elabora o firma la tarjeta',
   })
   @IsString()
   @IsNotEmpty()

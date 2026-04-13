@@ -1,17 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { USER_ROLES } from '../auth/auth.constants';
 import { Header } from '../components/Header';
 import { Sidebar } from '../components/Sidebar';
 
+const DESKTOP_MEDIA_QUERY = '(min-width: 1025px)';
+
 const navigationConfig = [
   {
     title: 'General',
     items: [
       {
-        badge: 'Inicio',
-        label: 'Dashboard',
+        badge: 'Live',
+        label: 'Novedades',
         to: '/dashboard',
       },
     ],
@@ -37,9 +39,9 @@ const routeMeta = {
     title: 'Nueva tarjeta informativa',
   },
   '/dashboard': {
-    eyebrow: 'Monitoreo en tiempo real',
+    eyebrow: 'Consulta en tiempo real',
     focusLabel: 'Rol activo',
-    title: 'Panel de tarjetas informativas',
+    title: 'Novedades',
   },
 };
 
@@ -76,6 +78,12 @@ function formatRoleLabel(role) {
 }
 
 export function PrivateLayout() {
+  const [isDesktopViewport, setIsDesktopViewport] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia(DESKTOP_MEDIA_QUERY).matches
+      : false,
+  );
+  const [isDesktopSidebarVisible, setIsDesktopSidebarVisible] = useState(true);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const { logout, user } = useAuth();
   const location = useLocation();
@@ -89,31 +97,69 @@ export function PrivateLayout() {
   };
   const navigationSections = buildNavigationSections(user?.rol);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+
+    const mediaQuery = window.matchMedia(DESKTOP_MEDIA_QUERY);
+
+    function handleViewportChange(event) {
+      setIsDesktopViewport(event.matches);
+      setIsDesktopSidebarVisible(true);
+      setIsSidebarOpen(false);
+    }
+
+    setIsDesktopViewport(mediaQuery.matches);
+    mediaQuery.addEventListener('change', handleViewportChange);
+
+    return () => {
+      mediaQuery.removeEventListener('change', handleViewportChange);
+    };
+  }, []);
+
   function handleLogout() {
     logout();
     navigate('/login', { replace: true });
   }
 
+  function handleSidebarToggle() {
+    if (isDesktopViewport) {
+      setIsDesktopSidebarVisible((currentValue) => !currentValue);
+      return;
+    }
+
+    setIsSidebarOpen((currentValue) => !currentValue);
+  }
+
   return (
     <div className="private-layout">
       <Sidebar
+        isDesktopViewport={isDesktopViewport}
+        isDesktopVisible={isDesktopSidebarVisible}
         isOpen={isSidebarOpen}
         navigationSections={navigationSections}
         onClose={() => setIsSidebarOpen(false)}
+        onDesktopHide={() => setIsDesktopSidebarVisible(false)}
+        onDesktopReveal={() => setIsDesktopSidebarVisible(true)}
         onLogout={handleLogout}
         userProfile={userProfile}
       />
 
-      <div className="private-layout__main">
+      <div
+        className={`private-layout__main ${
+          isDesktopViewport && !isDesktopSidebarVisible
+            ? 'private-layout__main--sidebar-hidden'
+            : ''
+        }`}
+      >
         <Header
           eyebrow={currentRouteMeta.eyebrow}
           focusLabel={currentRouteMeta.focusLabel}
           focusValue={
             currentRouteMeta.focusValue ?? formatRoleLabel(user?.rol)
           }
-          onToggleSidebar={() =>
-            setIsSidebarOpen((currentValue) => !currentValue)
-          }
+          onToggleSidebar={handleSidebarToggle}
           title={currentRouteMeta.title}
           userProfile={userProfile}
         />

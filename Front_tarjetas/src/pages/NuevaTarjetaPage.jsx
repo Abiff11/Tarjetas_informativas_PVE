@@ -1,185 +1,495 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../auth/AuthContext';
-import { createTarjeta } from '../tarjetas/tarjetas.api';
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";
+import { createTarjeta } from "../tarjetas/tarjetas.api";
 
-const emptyVehiculo = () => ({
-  numeroVehiculo: 1,
-  claseVehiculo: '',
-  marca: '',
-  tipo: '',
-  color: '',
-  placas: '',
-  estadoPlacas: '',
-  modelo: '',
-  numeroSerie: '',
-  conductorNombre: '',
-  conductorEdad: '',
-  conductorEstadoClinico: '',
-  danos: '',
-  estimadoDanos: '',
-  aseguradora: '',
-  propietarioDomicilio: '',
-  propietarioNombre: '',
-  propietarioEdad: '',
+const PRIMER_RESPONDIENTE_MODE = Object.freeze({
+  SELF: "yo",
+  OTHER: "otro",
 });
 
-const initialForm = {
-  sector: '',
-  fecha: '',
-  horaInicio: '',
-  horaTermino: '',
-  nomenclatura: '',
-  lugar: '',
-  primerRespondienteMode: 'yo',
-  primerRespondienteGrado: '',
-  primerRespondienteNombre: '',
-  primerRespondienteAcompanantesCantidad: '',
-  primerRespondienteUnidad: '',
-  causalidad: '',
-  resultados: '',
-  elaboraGrado: '',
-  elaboraNombre: '',
-  elaboraAdscripcion: '',
-  vehiculos: [emptyVehiculo()],
+const REQUIRED_LABELS = {
+  elaboraNombre: "Nombre de quien elabora",
+  fecha: "Fecha",
+  horaInicio: "Hora de inicio",
+  lugar: "Lugar",
+  nomenclatura: "Nomenclatura",
+  primerRespondiente: "Primer respondiente",
+  sector: "Sector",
 };
+
+function createEmptyVehiculo(numeroVehiculo) {
+  return {
+    numeroVehiculo,
+    claseVehiculo: "",
+    marca: "",
+    tipo: "",
+    color: "",
+    placas: "",
+    estadoPlacas: "",
+    modelo: "",
+    numeroSerie: "",
+    conductorNombre: "",
+    conductorEdad: "",
+    estadoClinico: "",
+    danos: "",
+    estimadoDanos: "",
+    aseguradora: "",
+    domicilio: "",
+    propietarioNombre: "",
+    propietarioEdad: "",
+    causalidad: "",
+  };
+}
+
+function createInitialForm(user) {
+  return {
+    sector: "",
+    fecha: "",
+    horaInicio: "",
+    horaTermino: "",
+    nomenclatura: "",
+    lugar: "",
+    primerRespondienteMode: PRIMER_RESPONDIENTE_MODE.SELF,
+    primerRespondienteGrado: "",
+    primerRespondiente: user?.nombreCompleto ?? "",
+    primerRespondienteAcompanantesCantidad: "",
+    primerRespondienteUnidad: "",
+    resultados: "",
+    elaboraMode: PRIMER_RESPONDIENTE_MODE.SELF,
+    elaboraGrado: "",
+    elaboraNombre: user?.nombreCompleto ?? "",
+    elaboraAdscripcion: "",
+    vehiculos: [createEmptyVehiculo(1)],
+  };
+}
+
+function normalizeRequiredText(value) {
+  return value.trim();
+}
+
+function normalizeOptionalText(value) {
+  const normalizedValue = value.trim();
+  return normalizedValue ? normalizedValue : undefined;
+}
+
+function normalizeOptionalInteger(value) {
+  if (value === "") {
+    return undefined;
+  }
+
+  const parsedValue = Number(value);
+  return Number.isInteger(parsedValue) ? parsedValue : undefined;
+}
+
+function normalizeTimeForApi(value) {
+  if (!value) {
+    return value;
+  }
+
+  const normalizedValue = value.trim().replace(/\s+/g, " ");
+  const match = normalizedValue.match(
+    /^(\d{1,2})(?::(\d{2}))?(?::(\d{2}))?\s*([AaPp][Mm])?$/,
+  );
+
+  if (!match) {
+    return normalizedValue;
+  }
+
+  const [, rawHours, rawMinutes = "00", rawSeconds = "00", period] = match;
+  const hours = Number(rawHours);
+  const minutes = Number(rawMinutes);
+  const seconds = Number(rawSeconds);
+
+  if (
+    Number.isNaN(hours) ||
+    Number.isNaN(minutes) ||
+    Number.isNaN(seconds) ||
+    minutes > 59 ||
+    seconds > 59
+  ) {
+    return normalizedValue;
+  }
+
+  if (period) {
+    if (hours < 1 || hours > 12) {
+      return normalizedValue;
+    }
+
+    const normalizedHours =
+      period.toUpperCase() === "PM"
+        ? hours === 12
+          ? 12
+          : hours + 12
+        : hours === 12
+          ? 0
+          : hours;
+
+    return [normalizedHours, minutes, seconds]
+      .map((timeUnit) => String(timeUnit).padStart(2, "0"))
+      .join(":");
+  }
+
+  if (hours > 23) {
+    return normalizedValue;
+  }
+
+  return [hours, minutes, seconds]
+    .map((timeUnit) => String(timeUnit).padStart(2, "0"))
+    .join(":");
+}
+
+function isValidFlexibleTime(value) {
+  return Boolean(normalizeTimeForApi(value).match(/^\d{2}:\d{2}:\d{2}$/));
+}
+
+function omitUndefinedValues(value) {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, entryValue]) => entryValue !== undefined),
+  );
+}
+
+function getVehiculoErrorKey(index, field) {
+  return `vehiculos.${index}.${field}`;
+}
+
+function buildRequiredMessage(field) {
+  return `${REQUIRED_LABELS[field]} es obligatorio.`;
+}
+
+function validateVehiculo(vehiculo, index, nextErrors) {
+  ["claseVehiculo", "marca", "tipo", "color", "causalidad"].forEach((field) => {
+    if (!normalizeRequiredText(vehiculo[field])) {
+      nextErrors[getVehiculoErrorKey(index, field)] =
+        "Este campo es obligatorio.";
+    }
+  });
+
+  if (vehiculo.modelo !== "") {
+    const parsedModel = Number(vehiculo.modelo);
+
+    if (
+      !Number.isInteger(parsedModel) ||
+      parsedModel < 1900 ||
+      parsedModel > 2100
+    ) {
+      nextErrors[getVehiculoErrorKey(index, "modelo")] =
+        "El modelo debe estar entre 1900 y 2100.";
+    }
+  }
+
+  if (vehiculo.conductorEdad !== "") {
+    const parsedDriverAge = Number(vehiculo.conductorEdad);
+
+    if (
+      !Number.isInteger(parsedDriverAge) ||
+      parsedDriverAge < 0 ||
+      parsedDriverAge > 120
+    ) {
+      nextErrors[getVehiculoErrorKey(index, "conductorEdad")] =
+        "La edad del conductor debe estar entre 0 y 120.";
+    }
+  }
+
+  if (vehiculo.propietarioEdad !== "") {
+    const parsedOwnerAge = Number(vehiculo.propietarioEdad);
+
+    if (
+      !Number.isInteger(parsedOwnerAge) ||
+      parsedOwnerAge < 0 ||
+      parsedOwnerAge > 120
+    ) {
+      nextErrors[getVehiculoErrorKey(index, "propietarioEdad")] =
+        "La edad del propietario debe estar entre 0 y 120.";
+    }
+  }
+
+  if (vehiculo.estimadoDanos !== "") {
+    const parsedDamageAmount = Number(vehiculo.estimadoDanos);
+
+    if (Number.isNaN(parsedDamageAmount) || parsedDamageAmount < 0) {
+      nextErrors[getVehiculoErrorKey(index, "estimadoDanos")] =
+        "El estimado de danos debe ser numerico y no negativo.";
+    }
+  }
+}
+
+function buildVehiculoPayload(vehiculo, index) {
+  return omitUndefinedValues({
+    numeroVehiculo: index + 1,
+    claseVehiculo: normalizeRequiredText(vehiculo.claseVehiculo),
+    marca: normalizeRequiredText(vehiculo.marca),
+    tipo: normalizeRequiredText(vehiculo.tipo),
+    color: normalizeRequiredText(vehiculo.color),
+    placas: normalizeOptionalText(vehiculo.placas),
+    estadoPlacas: normalizeOptionalText(vehiculo.estadoPlacas),
+    modelo: normalizeOptionalInteger(vehiculo.modelo),
+    numeroSerie: normalizeOptionalText(vehiculo.numeroSerie),
+    conductorNombre: normalizeOptionalText(vehiculo.conductorNombre),
+    conductorEdad: normalizeOptionalInteger(vehiculo.conductorEdad),
+    estadoClinico: normalizeOptionalText(vehiculo.estadoClinico),
+    danos: normalizeOptionalText(vehiculo.danos),
+    estimadoDanos: normalizeOptionalText(vehiculo.estimadoDanos),
+    aseguradora: normalizeOptionalText(vehiculo.aseguradora),
+    domicilio: normalizeOptionalText(vehiculo.domicilio),
+    propietarioNombre: normalizeOptionalText(vehiculo.propietarioNombre),
+    propietarioEdad: normalizeOptionalInteger(vehiculo.propietarioEdad),
+    causalidad: normalizeRequiredText(vehiculo.causalidad),
+  });
+}
+
+function buildPayload(form, user) {
+  const payload = {
+    sector: normalizeRequiredText(form.sector),
+    fecha: form.fecha,
+    horaInicio: normalizeTimeForApi(form.horaInicio),
+    horaTermino: form.horaTermino
+      ? normalizeTimeForApi(form.horaTermino)
+      : undefined,
+    nomenclatura: normalizeRequiredText(form.nomenclatura),
+    lugar: normalizeRequiredText(form.lugar),
+    resultados: normalizeOptionalText(form.resultados),
+    elaboraGrado: normalizeOptionalText(form.elaboraGrado),
+    elaboraNombre: normalizeRequiredText(form.elaboraNombre),
+    elaboraAdscripcion: normalizeOptionalText(form.elaboraAdscripcion),
+    vehiculos: form.vehiculos.map((vehiculo, index) =>
+      buildVehiculoPayload(vehiculo, index),
+    ),
+  };
+
+  if (form.primerRespondienteMode === PRIMER_RESPONDIENTE_MODE.SELF) {
+    return omitUndefinedValues({
+      ...payload,
+      primerRespondiente: user?.nombreCompleto ?? "",
+    });
+  }
+
+  return omitUndefinedValues({
+    ...payload,
+    primerRespondienteGrado: normalizeOptionalText(
+      form.primerRespondienteGrado,
+    ),
+    primerRespondiente: normalizeRequiredText(form.primerRespondiente),
+    primerRespondienteAcompanantesCantidad: normalizeOptionalInteger(
+      form.primerRespondienteAcompanantesCantidad,
+    ),
+    primerRespondienteUnidad: normalizeOptionalText(
+      form.primerRespondienteUnidad,
+    ),
+  });
+}
+
+function FieldError({ message }) {
+  return message ? <span className="error-text">{message}</span> : null;
+}
 
 export function NuevaTarjetaPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState(initialForm);
+  const [form, setForm] = useState(() => createInitialForm(user));
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState(null);
-  const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [submitSuccess, setSubmitSuccess] = useState("");
 
-  const handleChange = (field) => (e) => {
-    const value = e.target.value;
-    setForm((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors((prev) => ({ ...prev, [field]: null }));
-    }
-  };
+  useEffect(() => {
+    setForm((currentForm) => ({
+      ...currentForm,
+      primerRespondiente:
+        currentForm.primerRespondienteMode === PRIMER_RESPONDIENTE_MODE.SELF
+          ? (user?.nombreCompleto ?? "")
+          : currentForm.primerRespondiente,
+      elaboraNombre:
+        currentForm.elaboraMode === PRIMER_RESPONDIENTE_MODE.SELF
+          ? (user?.nombreCompleto ?? "")
+          : currentForm.elaboraNombre,
+    }));
+  }, [user]);
 
-  const handleVehiculoChange = (index, field) => (e) => {
-    const value = e.target.value;
-    setForm((prev) => {
-      const newVehiculos = [...prev.vehiculos];
-      newVehiculos[index] = { ...newVehiculos[index], [field]: value };
-      return { ...prev, vehiculos: newVehiculos };
+  function clearFieldError(field) {
+    setErrors((currentErrors) => {
+      if (!currentErrors[field]) {
+        return currentErrors;
+      }
+
+      const nextErrors = { ...currentErrors };
+      delete nextErrors[field];
+      return nextErrors;
     });
-  };
+  }
 
-  const handlePrimerRespondienteModeChange = (mode) => {
-    setForm((prev) => ({
-      ...prev,
+  function handleFieldChange(event) {
+    const { name, value } = event.target;
+
+    setForm((currentForm) => ({
+      ...currentForm,
+      [name]: value,
+    }));
+    clearFieldError(name);
+  }
+
+  function handlePrimerRespondienteModeChange(mode) {
+    setForm((currentForm) => ({
+      ...currentForm,
       primerRespondienteMode: mode,
-      primerRespondienteNombre: mode === 'yo' ? user?.nombreCompleto || '' : '',
-      primerRespondienteGrado: mode === 'yo' ? '' : prev.primerRespondienteGrado,
+      primerRespondienteGrado:
+        mode === PRIMER_RESPONDIENTE_MODE.SELF
+          ? ""
+          : currentForm.primerRespondienteGrado,
+      primerRespondiente:
+        mode === PRIMER_RESPONDIENTE_MODE.SELF
+          ? (user?.nombreCompleto ?? "")
+          : "",
+      primerRespondienteAcompanantesCantidad:
+        mode === PRIMER_RESPONDIENTE_MODE.SELF
+          ? ""
+          : currentForm.primerRespondienteAcompanantesCantidad,
+      primerRespondienteUnidad:
+        mode === PRIMER_RESPONDIENTE_MODE.SELF
+          ? ""
+          : currentForm.primerRespondienteUnidad,
     }));
-  };
+    clearFieldError("primerRespondiente");
+  }
 
-  const handleAddVehiculo = () => {
-    const newNumero = form.vehiculos.length + 1;
-    setForm((prev) => ({
-      ...prev,
-      vehiculos: [...prev.vehiculos, { ...emptyVehiculo(), numeroVehiculo: newNumero }],
+  function handleElaboraModeChange(mode) {
+    setForm((currentForm) => ({
+      ...currentForm,
+      elaboraMode: mode,
+      elaboraGrado:
+        mode === PRIMER_RESPONDIENTE_MODE.SELF ? "" : currentForm.elaboraGrado,
+      elaboraNombre:
+        mode === PRIMER_RESPONDIENTE_MODE.SELF
+          ? (user?.nombreCompleto ?? "")
+          : "",
+      elaboraAdscripcion:
+        mode === PRIMER_RESPONDIENTE_MODE.SELF
+          ? ""
+          : currentForm.elaboraAdscripcion,
     }));
-  };
+    clearFieldError("elaboraNombre");
+  }
 
-  const handleRemoveVehiculo = (index) => {
-    if (form.vehiculos.length <= 1) {
-      return;
-    }
-    setForm((prev) => ({
-      ...prev,
-      vehiculos: prev.vehiculos.filter((_, i) => i !== index),
+  function handleVehiculoChange(index, event) {
+    const { name, value } = event.target;
+
+    setForm((currentForm) => ({
+      ...currentForm,
+      vehiculos: currentForm.vehiculos.map((vehiculo, vehiculoIndex) =>
+        vehiculoIndex === index ? { ...vehiculo, [name]: value } : vehiculo,
+      ),
     }));
-  };
+    clearFieldError(getVehiculoErrorKey(index, name));
+  }
 
-  const validateForm = () => {
-    const newErrors = {};
-    if (!form.sector.trim()) newErrors.sector = 'Sector es requerido';
-    if (!form.fecha) newErrors.fecha = 'Fecha es requerida';
-    if (!form.horaInicio) newErrors.horaInicio = 'Hora de inicio es requerida';
-    if (!form.nomenclatura.trim()) newErrors.nomenclatura = 'Nomenclatura es requerida';
-    if (!form.lugar.trim()) newErrors.lugar = 'Lugar es requerido';
-    if (!form.causalidad.trim()) newErrors.causalidad = 'Causalidad es requerida';
+  function handleAddVehiculo() {
+    setForm((currentForm) => ({
+      ...currentForm,
+      vehiculos: [
+        ...currentForm.vehiculos,
+        createEmptyVehiculo(currentForm.vehiculos.length + 1),
+      ],
+    }));
+  }
 
-    if (form.primerRespondienteMode === 'otro' && !form.primerRespondienteNombre.trim()) {
-      newErrors.primerRespondienteNombre = 'Nombre del primer respondiente es requerido';
-    }
+  function handleRemoveVehiculo(indexToRemove) {
+    setForm((currentForm) => ({
+      ...currentForm,
+      vehiculos: currentForm.vehiculos
+        .filter((_, index) => index !== indexToRemove)
+        .map((vehiculo, index) => ({
+          ...vehiculo,
+          numeroVehiculo: index + 1,
+        })),
+    }));
 
-    if (!form.elaboraNombre.trim()) {
-      newErrors.elaboraNombre = 'Nombre de quien elabora es requerido';
-    }
+    setErrors((currentErrors) => {
+      const filteredEntries = Object.entries(currentErrors).filter(
+        ([key]) => !key.startsWith(`vehiculos.${indexToRemove}.`),
+      );
 
-    form.vehiculos.forEach((v, i) => {
-      if (!v.claseVehiculo.trim()) newErrors[`vehiculos.${i}.claseVehiculo`] = 'Clase es requerida';
-      if (!v.marca.trim()) newErrors[`vehiculos.${i}.marca`] = 'Marca es requerida';
-      if (!v.tipo.trim()) newErrors[`vehiculos.${i}.tipo`] = 'Tipo es requerido';
-      if (!v.color.trim()) newErrors[`vehiculos.${i}.color`] = 'Color es requerido';
+      return Object.fromEntries(filteredEntries);
+    });
+  }
+
+  function handleReset() {
+    setForm(createInitialForm(user));
+    setErrors({});
+    setSubmitError("");
+    setSubmitSuccess("");
+  }
+
+  function validateForm() {
+    const nextErrors = {};
+
+    [
+      "sector",
+      "fecha",
+      "horaInicio",
+      "nomenclatura",
+      "lugar",
+      "elaboraNombre",
+      "primerRespondiente",
+    ].forEach((field) => {
+      const value = form[field];
+
+      if (typeof value === "string" ? !normalizeRequiredText(value) : !value) {
+        nextErrors[field] = buildRequiredMessage(field);
+      }
     });
 
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
+    if (form.horaInicio && !isValidFlexibleTime(form.horaInicio)) {
+      nextErrors.horaInicio =
+        "La hora de inicio debe tener formato valido, por ejemplo 8:30 AM o 20:30.";
+    }
 
-  const buildPayload = () => {
-    const vehiculos = form.vehiculos.map((v) => ({
-      numeroVehiculo: Number(v.numeroVehiculo) || 1,
-      claseVehiculo: v.claseVehiculo,
-      marca: v.marca,
-      tipo: v.tipo,
-      color: v.color,
-      ...(v.placas && { placas: v.placas }),
-      ...(v.estadoPlacas && { estadoPlacas: v.estadoPlacas }),
-      ...(v.modelo && { modelo: Number(v.modelo) }),
-      ...(v.numeroSerie && { numeroSerie: v.numeroSerie }),
-      ...(v.conductorNombre && { conductorNombre: v.conductorNombre }),
-      ...(v.conductorEdad && { conductorEdad: Number(v.conductorEdad) }),
-      ...(v.conductorEstadoClinico && { conductorEstadoClinico: v.conductorEstadoClinico }),
-      ...(v.danos && { danos: v.danos }),
-      ...(v.estimadoDanos && { estimadoDanos: v.estimadoDanos }),
-      ...(v.aseguradora && { aseguradora: v.aseguradora }),
-      ...(v.propietarioDomicilio && { propietarioDomicilio: v.propietarioDomicilio }),
-      ...(v.propietarioNombre && { propietarioNombre: v.propietarioNombre }),
-      ...(v.propietarioEdad && { propietarioEdad: Number(v.propietarioEdad) }),
-    }));
+    if (form.horaTermino && !isValidFlexibleTime(form.horaTermino)) {
+      nextErrors.horaTermino =
+        "La hora de termino debe tener formato valido, por ejemplo 10:45 AM o 22:45.";
+    }
 
-    const payload = {
-      sector: form.sector,
-      fecha: form.fecha,
-      horaInicio: form.horaInicio,
-      ...(form.horaTermino && { horaTermino: form.horaTermino }),
-      nomenclatura: form.nomenclatura,
-      lugar: form.lugar,
-      ...(form.primerRespondienteMode === 'yo'
-        ? { primerRespondienteNombre: user?.nombreCompleto || '' }
-        : {
-            primerRespondienteGrado: form.primerRespondienteGrado || undefined,
-            primerRespondienteNombre: form.primerRespondienteNombre,
-            ...(form.primerRespondienteAcompanantesCantidad && {
-              primerRespondienteAcompanantesCantidad: Number(form.primerRespondienteAcompanantesCantidad),
-            }),
-            ...(form.primerRespondienteUnidad && {
-              primerRespondienteUnidad: form.primerRespondienteUnidad,
-            }),
-          }),
-      causalidad: form.causalidad,
-      ...(form.resultados && { resultados: form.resultados }),
-      ...(form.elaboraGrado && { elaboraGrado: form.elaboraGrado }),
-      elaboraNombre: form.elaboraNombre,
-      ...(form.elaboraAdscripcion && { elaboraAdscripcion: form.elaboraAdscripcion }),
-      vehiculos,
-    };
+    if (
+      form.primerRespondienteAcompanantesCantidad !== "" &&
+      normalizeOptionalInteger(form.primerRespondienteAcompanantesCantidad) ===
+        undefined
+    ) {
+      nextErrors.primerRespondienteAcompanantesCantidad =
+        "La cantidad de acompanantes debe ser un entero.";
+    }
 
-    return payload;
-  };
+    if (form.vehiculos.length === 0) {
+      nextErrors.vehiculos = "Debe existir al menos un vehiculo.";
+    }
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setSubmitError(null);
+    const serieValues = new Set();
+
+    form.vehiculos.forEach((vehiculo, index) => {
+      validateVehiculo(vehiculo, index, nextErrors);
+
+      const normalizedSerie = normalizeOptionalText(
+        vehiculo.numeroSerie,
+      )?.toLowerCase();
+
+      if (!normalizedSerie) {
+        return;
+      }
+
+      if (serieValues.has(normalizedSerie)) {
+        nextErrors[getVehiculoErrorKey(index, "numeroSerie")] =
+          "El numero de serie no puede repetirse.";
+      }
+
+      serieValues.add(normalizedSerie);
+    });
+
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setSubmitError("");
+    setSubmitSuccess("");
 
     if (!validateForm()) {
       return;
@@ -188,495 +498,710 @@ export function NuevaTarjetaPage() {
     setIsSubmitting(true);
 
     try {
-      await createTarjeta(buildPayload());
-      setSubmitSuccess(true);
-      setTimeout(() => {
-        navigate('/dashboard');
-      }, 2000);
-    } catch (err) {
-      setSubmitError(err.message || 'Error al guardar la tarjeta');
+      await createTarjeta(buildPayload(form, user));
+      setSubmitSuccess("Tarjeta guardada correctamente.");
+      setForm(createInitialForm(user));
+      setErrors({});
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error
+          ? error.message
+          : "No se pudo guardar la tarjeta informativa.",
+      );
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const handleReset = () => {
-    setForm(initialForm);
-    setErrors({});
-    setSubmitSuccess(false);
-  };
-
-  if (submitSuccess) {
-    return (
-      <div className="card" style={{ textAlign: 'center', padding: '48px' }}>
-        <div style={{ fontSize: '48px', marginBottom: '16px' }}>✓</div>
-        <h2 style={{ margin: '0 0 12px' }}>Tarjeta guardada exitosamente</h2>
-        <p style={{ color: 'rgba(18,18,18,0.7)', margin: '0 0 24px' }}>
-          La tarjeta informativa ha sido registrada en el sistema.
-        </p>
-        <button className="btn btn--primary" onClick={() => navigate('/dashboard')}>
-          Volver al dashboard
-        </button>
-      </div>
-    );
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      {submitError && (
-        <div className="page-feedback page-feedback--error">{submitError}</div>
-      )}
-
-      <div className="card" style={{ marginBottom: '24px' }}>
-        <h3 style={{ margin: '0 0 20px' }}>Datos generales</h3>
-        <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
-          <div className="form-group">
-            <label className="form-label">Sector *</label>
-            <input
-              className="form-input"
-              style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-              value={form.sector}
-              onChange={handleChange('sector')}
-            />
-            {errors.sector && <span className="error-text">{errors.sector}</span>}
-          </div>
-          <div className="form-group">
-            <label className="form-label">Fecha *</label>
-            <input
-              className="form-input"
-              style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-              type="date"
-              value={form.fecha}
-              onChange={handleChange('fecha')}
-            />
-            {errors.fecha && <span className="error-text">{errors.fecha}</span>}
-          </div>
-          <div className="form-group">
-            <label className="form-label">Hora de inicio *</label>
-            <input
-              className="form-input"
-              style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-              type="time"
-              value={form.horaInicio}
-              onChange={handleChange('horaInicio')}
-            />
-            {errors.horaInicio && <span className="error-text">{errors.horaInicio}</span>}
-          </div>
-          <div className="form-group">
-            <label className="form-label">Hora de término</label>
-            <input
-              className="form-input"
-              style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-              type="time"
-              value={form.horaTermino}
-              onChange={handleChange('horaTermino')}
-            />
-            <span style={{ fontSize: '12px', color: 'rgba(18,18,18,0.5)', marginTop: '4px', display: 'block' }}>
-              Dejar vacío si está pendiente
-            </span>
-          </div>
-          <div className="form-group">
-            <label className="form-label">Nomenclatura *</label>
-            <input
-              className="form-input"
-              style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-              value={form.nomenclatura}
-              onChange={handleChange('nomenclatura')}
-            />
-            {errors.nomenclatura && <span className="error-text">{errors.nomenclatura}</span>}
-          </div>
-          <div className="form-group">
-            <label className="form-label">Lugar *</label>
-            <input
-              className="form-input"
-              style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-              value={form.lugar}
-              onChange={handleChange('lugar')}
-            />
-            {errors.lugar && <span className="error-text">{errors.lugar}</span>}
-          </div>
+    <div className="tarjeta-form-page">
+      <section className="hero-card">
+        <div>
+          <p className="hero-card__eyebrow">Captura operativa</p>
+          <h2 className="hero-card__title">Registro de tarjeta informativa</h2>
+          <p className="hero-card__description">
+            Captura una tarjeta completa en una sola pagina y envia el payload
+            exacto que espera el backend.
+          </p>
         </div>
-      </div>
 
-      <div className="card" style={{ marginBottom: '24px' }}>
-        <h3 style={{ margin: '0 0 20px' }}>Primer respondiente</h3>
-        <div style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-            <input
-              type="radio"
-              name="primerRespondienteMode"
-              checked={form.primerRespondienteMode === 'yo'}
-              onChange={() => handlePrimerRespondienteModeChange('yo')}
-            />
-            <span>Mismo oficial autenticado</span>
-          </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-            <input
-              type="radio"
-              name="primerRespondienteMode"
-              checked={form.primerRespondienteMode === 'otro'}
-              onChange={() => handlePrimerRespondienteModeChange('otro')}
-            />
-            <span>Otro oficial</span>
-          </label>
+        <div className="hero-card__actions">
+          <span className="role-badge">
+            {user?.rol?.toUpperCase() ?? "SIN ROL"}
+          </span>
+          <span className="role-badge">
+            {form.vehiculos.length} vehiculo(s)
+          </span>
         </div>
-        {form.primerRespondienteMode === 'otro' && (
-          <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
-            <div className="form-group">
-              <label className="form-label">Grado</label>
-              <input
-                className="form-input"
-                style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-                value={form.primerRespondienteGrado}
-                onChange={handleChange('primerRespondienteGrado')}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Nombre *</label>
-              <input
-                className="form-input"
-                style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-                value={form.primerRespondienteNombre}
-                onChange={handleChange('primerRespondienteNombre')}
-              />
-              {errors.primerRespondienteNombre && (
-                <span className="error-text">{errors.primerRespondienteNombre}</span>
-              )}
-            </div>
-            <div className="form-group">
-              <label className="form-label">Cantidad de acompañantes</label>
-              <input
-                className="form-input"
-                style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-                type="number"
-                min="0"
-                value={form.primerRespondienteAcompanantesCantidad}
-                onChange={handleChange('primerRespondienteAcompanantesCantidad')}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Unidad</label>
-              <input
-                className="form-input"
-                style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-                value={form.primerRespondienteUnidad}
-                onChange={handleChange('primerRespondienteUnidad')}
-              />
+      </section>
+
+      {submitError ? (
+        <p className="page-feedback page-feedback--error" role="alert">
+          {submitError}
+        </p>
+      ) : null}
+      {submitSuccess ? (
+        <p className="page-feedback" role="status">
+          {submitSuccess}
+        </p>
+      ) : null}
+
+      <form className="tarjeta-form" onSubmit={handleSubmit}>
+        <section className="card form-card">
+          <div className="section-header">
+            <div>
+              <h3>Datos generales</h3>
+              <p>
+                Campos obligatorios y opcionales definidos por la tarjeta
+                principal.
+              </p>
             </div>
           </div>
-        )}
-      </div>
 
-      <div className="card" style={{ marginBottom: '24px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-          <h3 style={{ margin: 0 }}>Vehículos involucrados</h3>
-          <button type="button" className="btn btn--secondary" onClick={handleAddVehiculo}>
-            + Agregar vehículo
-          </button>
-        </div>
-        {form.vehiculos.map((vehiculo, index) => (
-          <div
-            key={index}
-            style={{
-              border: '1px solid #e5e7eb',
-              borderRadius: '12px',
-              padding: '16px',
-              marginBottom: '16px',
-              background: 'rgba(238, 242, 247, 0.4)',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '16px' }}>
-              <strong>Vehículo {index + 1}</strong>
-              {form.vehiculos.length > 1 && (
-                <button
-                  type="button"
-                  className="btn btn--danger btn--sm"
-                  onClick={() => handleRemoveVehiculo(index)}
-                >
-                  Eliminar
-                </button>
-              )}
-            </div>
-            <div
-              className="form-grid"
-              style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}
-            >
-              <div className="form-group">
-                <label className="form-label">Clase *</label>
-                <input
-                  className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-                  placeholder="Automóvil, Motocicleta, Camión, etc."
-                  value={vehiculo.claseVehiculo}
-                  onChange={handleVehiculoChange(index, 'claseVehiculo')}
-                />
-                {errors[`vehiculos.${index}.claseVehiculo`] && (
-                  <span className="error-text">{errors[`vehiculos.${index}.claseVehiculo`]}</span>
-                )}
-              </div>
-              <div className="form-group">
-                <label className="form-label">Marca *</label>
-                <input
-                  className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-                  placeholder="Toyota, Nissan, Ford, etc."
-                  value={vehiculo.marca}
-                  onChange={handleVehiculoChange(index, 'marca')}
-                />
-                {errors[`vehiculos.${index}.marca`] && (
-                  <span className="error-text">{errors[`vehiculos.${index}.marca`]}</span>
-                )}
-              </div>
-              <div className="form-group">
-                <label className="form-label">Tipo *</label>
-                <input
-                  className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-                  placeholder="Sedan, SUV, Pickup, etc."
-                  value={vehiculo.tipo}
-                  onChange={handleVehiculoChange(index, 'tipo')}
-                />
-                {errors[`vehiculos.${index}.tipo`] && (
-                  <span className="error-text">{errors[`vehiculos.${index}.tipo`]}</span>
-                )}
-              </div>
-              <div className="form-group">
-                <label className="form-label">Color *</label>
-                <input
-                  className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-                  value={vehiculo.color}
-                  onChange={handleVehiculoChange(index, 'color')}
-                />
-                {errors[`vehiculos.${index}.color`] && (
-                  <span className="error-text">{errors[`vehiculos.${index}.color`]}</span>
-                )}
-              </div>
-              <div className="form-group">
-                <label className="form-label">Placas</label>
-                <input
-                  className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-                  value={vehiculo.placas}
-                  onChange={handleVehiculoChange(index, 'placas')}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Estado placas</label>
-                <input
-                  className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-                  placeholder="Ciudad de México, Estado de México, etc."
-                  value={vehiculo.estadoPlacas}
-                  onChange={handleVehiculoChange(index, 'estadoPlacas')}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Modelo</label>
-                <input
-                  className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-                  type="number"
-                  min="1900"
-                  max="2100"
-                  value={vehiculo.modelo}
-                  onChange={handleVehiculoChange(index, 'modelo')}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Número de serie</label>
-                <input
-                  className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-                  value={vehiculo.numeroSerie}
-                  onChange={handleVehiculoChange(index, 'numeroSerie')}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Aseguradora</label>
-                <input
-                  className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-                  value={vehiculo.aseguradora}
-                  onChange={handleVehiculoChange(index, 'aseguradora')}
-                />
-              </div>
-            </div>
+          <div className="form-grid form-grid--two">
+            <label className="form-group">
+              <span className="form-label">Sector *</span>
+              <input
+                className="form-input"
+                name="sector"
+                onChange={handleFieldChange}
+                value={form.sector}
+              />
+              <FieldError message={errors.sector} />
+            </label>
 
-            <h4 style={{ margin: '16px 0 12px', fontSize: '14px' }}>Datos del conductor</h4>
-            <div
-              className="form-grid"
-              style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}
-            >
-              <div className="form-group">
-                <label className="form-label">Nombre del conductor</label>
+            <label className="form-group">
+              <span className="form-label">Fecha *</span>
+              <input
+                className="form-input"
+                name="fecha"
+                onChange={handleFieldChange}
+                type="date"
+                value={form.fecha}
+              />
+              <FieldError message={errors.fecha} />
+            </label>
+
+            <label className="form-group">
+              <span className="form-label">Hora de inicio *</span>
+              <input
+                className="form-input"
+                name="horaInicio"
+                onChange={handleFieldChange}
+                placeholder="Ej. 8:30 AM o 20:30"
+                value={form.horaInicio}
+              />
+              <span className="form-help">
+                Acepta formato de 12 o 24 horas.
+              </span>
+              <FieldError message={errors.horaInicio} />
+            </label>
+
+            <label className="form-group">
+              <span className="form-label">Hora de termino</span>
+              <input
+                className="form-input"
+                name="horaTermino"
+                onChange={handleFieldChange}
+                placeholder="Ej. 10:45 AM o 22:45"
+                value={form.horaTermino}
+              />
+              <span className="form-help">
+                Dejalo vacio si sigue pendiente.
+              </span>
+              <FieldError message={errors.horaTermino} />
+            </label>
+
+            <label className="form-group">
+              <span className="form-label">Nomenclatura *</span>
+              <input
+                className="form-input"
+                name="nomenclatura"
+                onChange={handleFieldChange}
+                value={form.nomenclatura}
+              />
+              <FieldError message={errors.nomenclatura} />
+            </label>
+
+            <label className="form-group">
+              <span className="form-label">Lugar *</span>
+              <textarea
+                className="form-input form-input--textarea"
+                name="lugar"
+                onChange={handleFieldChange}
+                value={form.lugar}
+              />
+              <FieldError message={errors.lugar} />
+            </label>
+          </div>
+        </section>
+
+        <section className="card form-card">
+          <div className="section-header">
+            <div>
+              <h3>Primer respondiente</h3>
+              <p>
+                Se captura desde sesion o como texto libre segun el modo
+                elegido.
+              </p>
+            </div>
+          </div>
+
+          <div className="form-toggle-group">
+            <label className="form-toggle">
+              <input
+                checked={
+                  form.primerRespondienteMode === PRIMER_RESPONDIENTE_MODE.SELF
+                }
+                name="primerRespondienteMode"
+                onChange={() =>
+                  handlePrimerRespondienteModeChange(
+                    PRIMER_RESPONDIENTE_MODE.SELF,
+                  )
+                }
+                type="radio"
+              />
+              <span>Soy yo</span>
+            </label>
+
+            <label className="form-toggle">
+              <input
+                checked={
+                  form.primerRespondienteMode === PRIMER_RESPONDIENTE_MODE.OTHER
+                }
+                name="primerRespondienteMode"
+                onChange={() =>
+                  handlePrimerRespondienteModeChange(
+                    PRIMER_RESPONDIENTE_MODE.OTHER,
+                  )
+                }
+                type="radio"
+              />
+              <span>Otro oficial</span>
+            </label>
+          </div>
+
+          {form.primerRespondienteMode === PRIMER_RESPONDIENTE_MODE.SELF ? (
+            <div className="surface-card">
+              <p className="form-derived-label">Derivado de la sesion</p>
+              <strong>
+                {user?.nombreCompleto ?? "Usuario autenticado sin nombre"}
+              </strong>
+              <p>
+                Solo se usa el nombre porque el backend de autenticacion no
+                expone grado ni adscripcion.
+              </p>
+            </div>
+          ) : (
+            <div className="form-grid form-grid--two">
+              <label className="form-group">
+                <span className="form-label">Grado</span>
                 <input
                   className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-                  value={vehiculo.conductorNombre}
-                  onChange={handleVehiculoChange(index, 'conductorNombre')}
+                  name="primerRespondienteGrado"
+                  onChange={handleFieldChange}
+                  value={form.primerRespondienteGrado}
                 />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Edad</label>
+              </label>
+
+              <label className="form-group">
+                <span className="form-label">Primer respondiente *</span>
                 <input
                   className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-                  type="number"
+                  name="primerRespondiente"
+                  onChange={handleFieldChange}
+                  value={form.primerRespondiente}
+                />
+                <FieldError message={errors.primerRespondiente} />
+              </label>
+
+              <label className="form-group">
+                <span className="form-label">Cantidad de acompanantes</span>
+                <input
+                  className="form-input"
                   min="0"
-                  max="120"
-                  value={vehiculo.conductorEdad}
-                  onChange={handleVehiculoChange(index, 'conductorEdad')}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Estado clínico</label>
-                <input
-                  className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-                  placeholder="Sin lesiones,.atendido, etc."
-                  value={vehiculo.conductorEstadoClinico}
-                  onChange={handleVehiculoChange(index, 'conductorEstadoClinico')}
-                />
-              </div>
-            </div>
-
-            <h4 style={{ margin: '16px 0 12px', fontSize: '14px' }}>Datos del propietario</h4>
-            <div
-              className="form-grid"
-              style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}
-            >
-              <div className="form-group">
-                <label className="form-label">Nombre del propietario</label>
-                <input
-                  className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-                  value={vehiculo.propietarioNombre}
-                  onChange={handleVehiculoChange(index, 'propietarioNombre')}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Edad</label>
-                <input
-                  className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
+                  name="primerRespondienteAcompanantesCantidad"
+                  onChange={handleFieldChange}
                   type="number"
-                  min="0"
-                  max="120"
-                  value={vehiculo.propietarioEdad}
-                  onChange={handleVehiculoChange(index, 'propietarioEdad')}
+                  value={form.primerRespondienteAcompanantesCantidad}
                 />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Domicilio</label>
+                <FieldError
+                  message={errors.primerRespondienteAcompanantesCantidad}
+                />
+              </label>
+
+              <label className="form-group">
+                <span className="form-label">Unidad</span>
                 <input
                   className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-                  value={vehiculo.propietarioDomicilio}
-                  onChange={handleVehiculoChange(index, 'propietarioDomicilio')}
+                  name="primerRespondienteUnidad"
+                  onChange={handleFieldChange}
+                  value={form.primerRespondienteUnidad}
                 />
-              </div>
+              </label>
+            </div>
+          )}
+        </section>
+
+        <section className="card form-card">
+          <div className="section-header">
+            <div>
+              <h3>Vehiculos involucrados</h3>
+              <p>
+                Incluye multiples vehiculos y separa conductor y propietario.
+              </p>
             </div>
 
-            <h4 style={{ margin: '16px 0 12px', fontSize: '14px' }}>Daños</h4>
-            <div
-              className="form-grid"
-              style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}
+            <button
+              className="btn btn--secondary"
+              onClick={handleAddVehiculo}
+              type="button"
             >
-              <div className="form-group">
-                <label className="form-label">Descripción de daños</label>
-                <textarea
-                  className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px', minHeight: '80px' }}
-                  value={vehiculo.danos}
-                  onChange={handleVehiculoChange(index, 'danos')}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Estimado de daños</label>
-                <input
-                  className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-                  placeholder="Monto estimado en pesos"
-                  value={vehiculo.estimadoDanos}
-                  onChange={handleVehiculoChange(index, 'estimadoDanos')}
-                />
-              </div>
+              Agregar vehiculo
+            </button>
+          </div>
+
+          {errors.vehiculos ? (
+            <p className="error-text">{errors.vehiculos}</p>
+          ) : null}
+
+          <div className="stack-grid">
+            {form.vehiculos.map((vehiculo, index) => (
+              <article
+                className="vehicle-form-card"
+                key={vehiculo.numeroVehiculo}
+              >
+                <div className="vehicle-form-card__header">
+                  <div>
+                    <h4>Vehiculo {index + 1}</h4>
+                    <p>Registro anidado alineado con `CreateVehiculoDto`.</p>
+                  </div>
+
+                  {form.vehiculos.length > 1 ? (
+                    <button
+                      className="btn btn--danger btn--sm"
+                      onClick={() => handleRemoveVehiculo(index)}
+                      type="button"
+                    >
+                      Quitar
+                    </button>
+                  ) : null}
+                </div>
+
+                <div className="form-grid form-grid--three">
+                  <label className="form-group">
+                    <span className="form-label">Clase *</span>
+                    <input
+                      className="form-input"
+                      name="claseVehiculo"
+                      onChange={(event) => handleVehiculoChange(index, event)}
+                      value={vehiculo.claseVehiculo}
+                    />
+                    <FieldError
+                      message={
+                        errors[getVehiculoErrorKey(index, "claseVehiculo")]
+                      }
+                    />
+                  </label>
+
+                  <label className="form-group">
+                    <span className="form-label">Marca *</span>
+                    <input
+                      className="form-input"
+                      name="marca"
+                      onChange={(event) => handleVehiculoChange(index, event)}
+                      value={vehiculo.marca}
+                    />
+                    <FieldError
+                      message={errors[getVehiculoErrorKey(index, "marca")]}
+                    />
+                  </label>
+
+                  <label className="form-group">
+                    <span className="form-label">Submarca / tipo *</span>
+                    <input
+                      className="form-input"
+                      name="tipo"
+                      onChange={(event) => handleVehiculoChange(index, event)}
+                      value={vehiculo.tipo}
+                    />
+                    <FieldError
+                      message={errors[getVehiculoErrorKey(index, "tipo")]}
+                    />
+                  </label>
+
+                  <label className="form-group">
+                    <span className="form-label">Color *</span>
+                    <input
+                      className="form-input"
+                      name="color"
+                      onChange={(event) => handleVehiculoChange(index, event)}
+                      value={vehiculo.color}
+                    />
+                    <FieldError
+                      message={errors[getVehiculoErrorKey(index, "color")]}
+                    />
+                  </label>
+
+                  <label className="form-group">
+                    <span className="form-label">Placas</span>
+                    <input
+                      className="form-input"
+                      name="placas"
+                      onChange={(event) => handleVehiculoChange(index, event)}
+                      value={vehiculo.placas}
+                    />
+                  </label>
+
+                  <label className="form-group">
+                    <span className="form-label">Estado de placas</span>
+                    <input
+                      className="form-input"
+                      name="estadoPlacas"
+                      onChange={(event) => handleVehiculoChange(index, event)}
+                      value={vehiculo.estadoPlacas}
+                    />
+                  </label>
+
+                  <label className="form-group">
+                    <span className="form-label">Modelo</span>
+                    <input
+                      className="form-input"
+                      max="2100"
+                      min="1900"
+                      name="modelo"
+                      onChange={(event) => handleVehiculoChange(index, event)}
+                      type="number"
+                      value={vehiculo.modelo}
+                    />
+                    <FieldError
+                      message={errors[getVehiculoErrorKey(index, "modelo")]}
+                    />
+                  </label>
+
+                  <label className="form-group">
+                    <span className="form-label">Numero de serie</span>
+                    <input
+                      className="form-input"
+                      name="numeroSerie"
+                      onChange={(event) => handleVehiculoChange(index, event)}
+                      value={vehiculo.numeroSerie}
+                    />
+                    <FieldError
+                      message={
+                        errors[getVehiculoErrorKey(index, "numeroSerie")]
+                      }
+                    />
+                  </label>
+
+                  <label className="form-group">
+                    <span className="form-label">Aseguradora</span>
+                    <input
+                      className="form-input"
+                      name="aseguradora"
+                      onChange={(event) => handleVehiculoChange(index, event)}
+                      value={vehiculo.aseguradora}
+                    />
+                  </label>
+                </div>
+
+                <div className="form-subsection">
+                  <div className="form-subsection__header">
+                    <h5>Conductor</h5>
+                  </div>
+
+                  <div className="form-grid form-grid--three">
+                    <label className="form-group">
+                      <span className="form-label">Nombre</span>
+                      <input
+                        className="form-input"
+                        name="conductorNombre"
+                        onChange={(event) => handleVehiculoChange(index, event)}
+                        value={vehiculo.conductorNombre}
+                      />
+                    </label>
+
+                    <label className="form-group">
+                      <span className="form-label">Edad</span>
+                      <input
+                        className="form-input"
+                        max="120"
+                        min="0"
+                        name="conductorEdad"
+                        onChange={(event) => handleVehiculoChange(index, event)}
+                        type="number"
+                        value={vehiculo.conductorEdad}
+                      />
+                      <FieldError
+                        message={
+                          errors[getVehiculoErrorKey(index, "conductorEdad")]
+                        }
+                      />
+                    </label>
+
+                    <label className="form-group">
+                      <span className="form-label">Estado clinico</span>
+                      <input
+                        className="form-input"
+                        name="estadoClinico"
+                        onChange={(event) => handleVehiculoChange(index, event)}
+                        value={vehiculo.estadoClinico}
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div className="form-subsection">
+                  <div className="form-subsection__header">
+                    <h5>Propietario</h5>
+                  </div>
+
+                  <div className="form-grid form-grid--three">
+                    <label className="form-group">
+                      <span className="form-label">Nombre</span>
+                      <input
+                        className="form-input"
+                        name="propietarioNombre"
+                        onChange={(event) => handleVehiculoChange(index, event)}
+                        value={vehiculo.propietarioNombre}
+                      />
+                    </label>
+
+                    <label className="form-group">
+                      <span className="form-label">Edad</span>
+                      <input
+                        className="form-input"
+                        max="120"
+                        min="0"
+                        name="propietarioEdad"
+                        onChange={(event) => handleVehiculoChange(index, event)}
+                        type="number"
+                        value={vehiculo.propietarioEdad}
+                      />
+                      <FieldError
+                        message={
+                          errors[getVehiculoErrorKey(index, "propietarioEdad")]
+                        }
+                      />
+                    </label>
+
+                    <label className="form-group">
+                      <span className="form-label">Domicilio</span>
+                      <textarea
+                        className="form-input form-input--textarea"
+                        name="domicilio"
+                        onChange={(event) => handleVehiculoChange(index, event)}
+                        value={vehiculo.domicilio}
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div className="form-subsection">
+                  <div className="form-subsection__header">
+                    <h5>Causalidad</h5>
+                  </div>
+
+                  <div className="form-grid">
+                    <label className="form-group">
+                      <span className="form-label">Causalidad *</span>
+                      <textarea
+                        className="form-input form-input--textarea"
+                        name="causalidad"
+                        onChange={(event) => handleVehiculoChange(index, event)}
+                        value={vehiculo.causalidad}
+                      />
+                      <FieldError
+                        message={
+                          errors[getVehiculoErrorKey(index, "causalidad")]
+                        }
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div className="form-subsection">
+                  <div className="form-subsection__header">
+                    <h5>Danos</h5>
+                  </div>
+
+                  <div className="form-grid form-grid--two">
+                    <label className="form-group">
+                      <span className="form-label">Descripcion</span>
+                      <textarea
+                        className="form-input form-input--textarea"
+                        name="danos"
+                        onChange={(event) => handleVehiculoChange(index, event)}
+                        value={vehiculo.danos}
+                      />
+                    </label>
+
+                    <label className="form-group">
+                      <span className="form-label">Estimado de danos</span>
+                      <input
+                        className="form-input"
+                        inputMode="decimal"
+                        min="0"
+                        name="estimadoDanos"
+                        onChange={(event) => handleVehiculoChange(index, event)}
+                        value={vehiculo.estimadoDanos}
+                      />
+                      <FieldError
+                        message={
+                          errors[getVehiculoErrorKey(index, "estimadoDanos")]
+                        }
+                      />
+                    </label>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="card form-card">
+          <div className="section-header">
+            <div>
+              <h3>Resultados</h3>
+              <p>Se conserva el campo de cierre general de la tarjeta.</p>
             </div>
           </div>
-        ))}
-      </div>
 
-      <div className="card" style={{ marginBottom: '24px' }}>
-        <h3 style={{ margin: '0 0 20px' }}>Resultados</h3>
-        <div className="form-grid" style={{ display: 'grid', gap: '16px' }}>
-          <div className="form-group">
-            <label className="form-label">Causalidad *</label>
-            <textarea
-              className="form-input"
-              style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px', minHeight: '80px' }}
-              value={form.causalidad}
-              onChange={handleChange('causalidad')}
-            />
-            {errors.causalidad && <span className="error-text">{errors.causalidad}</span>}
+          <div className="form-grid">
+            <label className="form-group">
+              <span className="form-label">Resultados</span>
+              <textarea
+                className="form-input form-input--textarea"
+                name="resultados"
+                onChange={handleFieldChange}
+                value={form.resultados}
+              />
+              <span className="form-help">
+                Puede quedar vacio y enviarse como pendiente.
+              </span>
+            </label>
           </div>
-          <div className="form-group">
-            <label className="form-label">Resultados</label>
-            <textarea
-              className="form-input"
-              style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px', minHeight: '80px' }}
-              value={form.resultados}
-              onChange={handleChange('resultados')}
-            />
-            <span style={{ fontSize: '12px', color: 'rgba(18,18,18,0.5)', marginTop: '4px', display: 'block' }}>
-              Dejar vacío si está pendiente
-            </span>
-          </div>
-        </div>
-      </div>
+        </section>
 
-      <div className="card" style={{ marginBottom: '24px' }}>
-        <h3 style={{ margin: '0 0 20px' }}>Elaboración de la tarjeta</h3>
-        <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
-          <div className="form-group">
-            <label className="form-label">Grado</label>
-            <input
-              className="form-input"
-              style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-              value={form.elaboraGrado}
-              onChange={handleChange('elaboraGrado')}
-            />
+        <section className="card form-card">
+          <div className="section-header">
+            <div>
+              <h3>Elaboracion / firma</h3>
+              <p>
+                El esquema actual expone `elaboraGrado`, `elaboraNombre` y
+                `elaboraAdscripcion`.
+              </p>
+            </div>
           </div>
-          <div className="form-group">
-            <label className="form-label">Nombre de quien elabora *</label>
-            <input
-              className="form-input"
-              style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-              value={form.elaboraNombre}
-              onChange={handleChange('elaboraNombre')}
-            />
-            {errors.elaboraNombre && <span className="error-text">{errors.elaboraNombre}</span>}
-          </div>
-          <div className="form-group">
-            <label className="form-label">Adscripción</label>
-            <input
-              className="form-input"
-              style={{ width: '100%', padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: '10px' }}
-              value={form.elaboraAdscripcion}
-              onChange={handleChange('elaboraAdscripcion')}
-            />
-          </div>
-        </div>
-      </div>
 
-      <div className="form-actions" style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
-        <button type="button" className="btn btn--secondary" onClick={handleReset}>
-          Limpiar formulario
-        </button>
-        <button type="submit" className="btn btn--primary" disabled={isSubmitting}>
-          {isSubmitting ? 'Guardando...' : 'Guardar tarjeta'}
-        </button>
-      </div>
-    </form>
+          <div className="form-toggle-group">
+            <label className="form-toggle">
+              <input
+                checked={form.elaboraMode === PRIMER_RESPONDIENTE_MODE.SELF}
+                name="elaboraMode"
+                onChange={() =>
+                  handleElaboraModeChange(PRIMER_RESPONDIENTE_MODE.SELF)
+                }
+                type="radio"
+              />
+              <span>Soy yo</span>
+            </label>
+
+            <label className="form-toggle">
+              <input
+                checked={form.elaboraMode === PRIMER_RESPONDIENTE_MODE.OTHER}
+                name="elaboraMode"
+                onChange={() =>
+                  handleElaboraModeChange(PRIMER_RESPONDIENTE_MODE.OTHER)
+                }
+                type="radio"
+              />
+              <span>Otro oficial</span>
+            </label>
+          </div>
+
+          {form.elaboraMode === PRIMER_RESPONDIENTE_MODE.SELF ? (
+            <div className="surface-card">
+              <p className="form-derived-label">Derivado de la sesion</p>
+              <strong>
+                {user?.nombreCompleto ?? "Usuario autenticado sin nombre"}
+              </strong>
+              <p>
+                Si el firmante es el oficial autenticado, el nombre se toma de
+                la sesion activa.
+              </p>
+            </div>
+          ) : (
+            <div className="form-grid form-grid--three">
+              <label className="form-group">
+                <span className="form-label">Grado</span>
+                <input
+                  className="form-input"
+                  name="elaboraGrado"
+                  onChange={handleFieldChange}
+                  value={form.elaboraGrado}
+                />
+              </label>
+
+              <label className="form-group">
+                <span className="form-label">Nombre de quien elabora *</span>
+                <input
+                  className="form-input"
+                  name="elaboraNombre"
+                  onChange={handleFieldChange}
+                  value={form.elaboraNombre}
+                />
+                <FieldError message={errors.elaboraNombre} />
+              </label>
+
+              <label className="form-group">
+                <span className="form-label">Adscripcion</span>
+                <input
+                  className="form-input"
+                  name="elaboraAdscripcion"
+                  onChange={handleFieldChange}
+                  value={form.elaboraAdscripcion}
+                />
+              </label>
+            </div>
+          )}
+        </section>
+
+        <section className="card form-card">
+          <div className="section-header">
+            <div>
+              <h3>Acciones finales</h3>
+              <p>
+                Guardar, limpiar o volver sin salir del flujo privado actual.
+              </p>
+            </div>
+          </div>
+
+          <div className="form-actions">
+            <button
+              className="btn btn--secondary"
+              onClick={handleReset}
+              type="button"
+            >
+              Limpiar formulario
+            </button>
+            <button
+              className="btn btn--primary"
+              disabled={isSubmitting}
+              type="submit"
+            >
+              {isSubmitting ? "Guardando..." : "Guardar tarjeta"}
+            </button>
+            <button
+              className="btn btn--secondary"
+              onClick={() => navigate("/dashboard")}
+              type="button"
+            >
+              Volver al dashboard
+            </button>
+          </div>
+        </section>
+      </form>
+    </div>
   );
 }

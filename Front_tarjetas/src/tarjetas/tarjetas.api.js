@@ -15,3 +15,7 @@ export function createTarjeta(tarjetaData) {
     body: tarjetaData,
   });
 }
+
+export function fetchTarjetaById(tarjetaId) {
+  return apiRequest(`/tarjetas/${tarjetaId}`);
+}

@@ -9,6 +9,19 @@ export class TarjetaRealtimeVehiculoPayloadDto {
   tipo: string;
   color: string;
   placas: string | null;
+  estadoPlacas: string | null;
+  modelo: number | null;
+  numeroSerie: string | null;
+  conductorNombre: string | null;
+  conductorEdad: number | null;
+  estadoClinico: string | null;
+  danos: string | null;
+  estimadoDanos: string | null;
+  aseguradora: string | null;
+  domicilio: string | null;
+  propietarioNombre: string | null;
+  propietarioEdad: number | null;
+  causalidad: string | null;
 }
 
 export class TarjetaRealtimePayloadDto {
@@ -19,6 +32,15 @@ export class TarjetaRealtimePayloadDto {
   horaTermino: string | null;
   nomenclatura: string;
   lugar: string;
+  primerRespondiente: string;
+  primerRespondienteGrado: string | null;
+  primerRespondienteAcompanantesCantidad: number | null;
+  primerRespondienteUnidad: string | null;
+  causalidad: string;
+  resultados: string | null;
+  elaboraGrado: string | null;
+  elaboraNombre: string;
+  elaboraAdscripcion: string | null;
   createdAt: Date;
   updatedAt: Date;
   vehiculos: TarjetaRealtimeVehiculoPayloadDto[];
@@ -35,6 +57,16 @@ export function mapTarjetaToRealtimePayload(
     horaTermino: tarjeta.horaTermino,
     nomenclatura: tarjeta.nomenclatura,
     lugar: tarjeta.lugar,
+    primerRespondiente: tarjeta.primerRespondiente,
+    primerRespondienteGrado: tarjeta.primerRespondienteGrado,
+    primerRespondienteAcompanantesCantidad:
+      tarjeta.primerRespondienteAcompanantesCantidad,
+    primerRespondienteUnidad: tarjeta.primerRespondienteUnidad,
+    causalidad: tarjeta.causalidad,
+    resultados: tarjeta.resultados,
+    elaboraGrado: tarjeta.elaboraGrado,
+    elaboraNombre: tarjeta.elaboraNombre,
+    elaboraAdscripcion: tarjeta.elaboraAdscripcion,
     createdAt: tarjeta.createdAt,
     updatedAt: tarjeta.updatedAt,
     vehiculos: tarjeta.vehiculos.map((vehiculo) => ({
@@ -44,6 +76,19 @@ export function mapTarjetaToRealtimePayload(
       tipo: vehiculo.tipo,
       color: vehiculo.color,
       placas: vehiculo.placas,
+      estadoPlacas: vehiculo.estadoPlacas,
+      modelo: vehiculo.modelo,
+      numeroSerie: vehiculo.numeroSerie,
+      conductorNombre: vehiculo.conductorNombre,
+      conductorEdad: vehiculo.conductorEdad,
+      estadoClinico: vehiculo.estadoClinico,
+      danos: vehiculo.danos,
+      estimadoDanos: vehiculo.estimadoDanos,
+      aseguradora: vehiculo.aseguradora,
+      domicilio: vehiculo.domicilio,
+      propietarioNombre: vehiculo.propietarioNombre,
+      propietarioEdad: vehiculo.propietarioEdad,
+      causalidad: vehiculo.causalidad ?? null,
     })),
   };
 }

@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, IsNull, QueryFailedError, Repository } from 'typeorm';
 import { CreateTarjetaDto } from './dto/create-tarjeta.dto';
@@ -9,6 +13,7 @@ import { UpdateTarjetaDto } from './dto/update-tarjeta.dto';
 import { TarjetaInformativa } from './entities/tarjeta-informativa.entity';
 import { TarjetaVehiculo } from './entities/tarjeta-vehiculo.entity';
 import { TarjetasGateway } from './tarjetas.gateway';
+import { normalizeFlexibleTime } from './utils/time-format.util';
 
 @Injectable()
 export class TarjetasService {
@@ -20,7 +25,9 @@ export class TarjetasService {
     private readonly tarjetasGateway: TarjetasGateway,
   ) {}
 
-  async create(createTarjetaDto: CreateTarjetaDto): Promise<TarjetaInformativa> {
+  async create(
+    createTarjetaDto: CreateTarjetaDto,
+  ): Promise<TarjetaInformativa> {
     this.validateVehiculosPayload(createTarjetaDto.vehiculos);
 
     try {
@@ -29,8 +36,14 @@ export class TarjetasService {
           const tarjetaRepository = manager.getRepository(TarjetaInformativa);
           const vehiculoRepository = manager.getRepository(TarjetaVehiculo);
           const { vehiculos, ...tarjetaData } = createTarjetaDto;
+          const normalizedTarjetaData = this.normalizeTarjetaTimes(tarjetaData);
+          const serializedVehiculoCausalidades =
+            this.serializeVehiculoCausalidades(vehiculos);
 
-          const tarjeta = tarjetaRepository.create(tarjetaData);
+          const tarjeta = tarjetaRepository.create({
+            ...normalizedTarjetaData,
+            causalidad: serializedVehiculoCausalidades,
+          });
           const savedTarjeta = await tarjetaRepository.save(tarjeta);
           const vehiculosToSave = this.buildVehiculoEntities(
             vehiculos,
@@ -73,9 +86,12 @@ export class TarjetasService {
       .take(limit);
 
     const [data, total] = await queryBuilder.getManyAndCount();
+    const normalizedData = data.map((tarjeta) =>
+      this.applyVehiculoCausalidades(tarjeta),
+    );
 
     return {
-      data,
+      data: normalizedData,
       meta: {
         total,
         page,
@@ -104,12 +120,15 @@ export class TarjetasService {
           const vehiculoRepository = manager.getRepository(TarjetaVehiculo);
           const tarjeta = await this.findActiveTarjetaOrFail(id, manager);
           const { vehiculos, ...updateData } = updateTarjetaDto;
+          const normalizedUpdateData = this.normalizeTarjetaTimes(updateData);
 
-          Object.assign(tarjeta, updateData);
+          Object.assign(tarjeta, normalizedUpdateData);
           await tarjetaRepository.save(tarjeta);
 
           if (vehiculos) {
             await this.syncVehiculos(id, vehiculos, vehiculoRepository);
+            tarjeta.causalidad = this.serializeVehiculoCausalidades(vehiculos);
+            await tarjetaRepository.save(tarjeta);
           }
 
           return this.findActiveTarjetaOrFail(id, manager);
@@ -171,7 +190,7 @@ export class TarjetasService {
       throw new NotFoundException(`Tarjeta con ID ${id} no encontrada`);
     }
 
-    return tarjeta;
+    return this.applyVehiculoCausalidades(tarjeta);
   }
 
   private buildVehiculoEntities(
@@ -179,7 +198,7 @@ export class TarjetasService {
     tarjetaId: string,
     vehiculoRepository: Repository<TarjetaVehiculo>,
   ): TarjetaVehiculo[] {
-    return vehiculos.map((vehiculo) =>
+    return vehiculos.map(({ causalidad, ...vehiculo }) =>
       vehiculoRepository.create({
         ...vehiculo,
         tarjetaId,
@@ -213,6 +232,7 @@ export class TarjetasService {
     }
 
     const vehiculosToSave = vehiculos.map((vehiculo) => {
+      const { causalidad, ...vehiculoData } = vehiculo;
       const existingVehiculo = existingVehiculosByNumero.get(
         vehiculo.numeroVehiculo,
       );
@@ -220,13 +240,13 @@ export class TarjetasService {
       if (existingVehiculo) {
         return vehiculoRepository.create({
           ...existingVehiculo,
-          ...vehiculo,
+          ...vehiculoData,
           tarjetaId,
         });
       }
 
       return vehiculoRepository.create({
-        ...vehiculo,
+        ...vehiculoData,
         tarjetaId,
       });
     });
@@ -258,6 +278,112 @@ export class TarjetasService {
       }
 
       series.add(vehiculo.numeroSerie);
+    }
+  }
+
+  private normalizeTarjetaTimes<
+    T extends Partial<Pick<TarjetaInformativa, 'horaInicio' | 'horaTermino'>>,
+  >(tarjetaData: T): T {
+    const normalizedTarjetaData = { ...tarjetaData };
+
+    if (typeof normalizedTarjetaData.horaInicio === 'string') {
+      normalizedTarjetaData.horaInicio = this.normalizeTimeOrFail(
+        normalizedTarjetaData.horaInicio,
+        'horaInicio',
+      ) as T['horaInicio'];
+    }
+
+    if (typeof normalizedTarjetaData.horaTermino === 'string') {
+      normalizedTarjetaData.horaTermino = this.normalizeTimeOrFail(
+        normalizedTarjetaData.horaTermino,
+        'horaTermino',
+      ) as T['horaTermino'];
+    }
+
+    return normalizedTarjetaData;
+  }
+
+  private normalizeTimeOrFail(
+    value: string,
+    fieldName: 'horaInicio' | 'horaTermino',
+  ): string {
+    const normalizedTime = normalizeFlexibleTime(value);
+
+    if (!normalizedTime) {
+      throw new BadRequestException(
+        `El campo ${fieldName} debe contener una hora valida en formato 12h o 24h.`,
+      );
+    }
+
+    return normalizedTime;
+  }
+
+  private serializeVehiculoCausalidades(
+    vehiculos: CreateVehiculoDto[],
+  ): string {
+    return JSON.stringify(
+      vehiculos.map((vehiculo) => ({
+        numeroVehiculo: vehiculo.numeroVehiculo,
+        causalidad: vehiculo.causalidad.trim(),
+      })),
+    );
+  }
+
+  private applyVehiculoCausalidades(
+    tarjeta: TarjetaInformativa,
+  ): TarjetaInformativa {
+    const vehiculoCausalidadesByNumero = this.parseVehiculoCausalidades(
+      tarjeta.causalidad,
+    );
+
+    tarjeta.vehiculos = tarjeta.vehiculos.map((vehiculo) => ({
+      ...vehiculo,
+      causalidad:
+        vehiculoCausalidadesByNumero.get(vehiculo.numeroVehiculo) ?? null,
+    }));
+
+    if (vehiculoCausalidadesByNumero.size > 0) {
+      tarjeta.causalidad = tarjeta.vehiculos
+        .map((vehiculo) => vehiculo.causalidad?.trim())
+        .filter((causalidad): causalidad is string => Boolean(causalidad))
+        .join(' | ');
+    }
+
+    return tarjeta;
+  }
+
+  private parseVehiculoCausalidades(
+    serializedCausalidades: string | null,
+  ): Map<number, string> {
+    if (!serializedCausalidades) {
+      return new Map();
+    }
+
+    try {
+      const parsedValue = JSON.parse(serializedCausalidades) as Array<{
+        numeroVehiculo?: number;
+        causalidad?: string;
+      }>;
+
+      if (!Array.isArray(parsedValue)) {
+        return new Map();
+      }
+
+      return new Map(
+        parsedValue
+          .filter(
+            (item) =>
+              Number.isInteger(item.numeroVehiculo) &&
+              typeof item.causalidad === 'string' &&
+              item.causalidad.trim().length > 0,
+          )
+          .map((item) => [
+            item.numeroVehiculo as number,
+            item.causalidad!.trim(),
+          ]),
+      );
+    } catch {
+      return new Map();
     }
   }
 
