@@ -20,6 +20,12 @@ import { UserRole } from '../users/enums/user-role.enum';
 import { TarjetaRealtimePayloadDto } from './dto/tarjeta-realtime-payload.dto';
 import { TarjetasRealtimeEvent } from './tarjetas.events';
 
+const TARJETAS_GLOBAL_ROOM = 'tarjetas:global';
+
+function buildTarjetasOfficialRoom(userId: string): string {
+  return `tarjetas:oficial:${userId}`;
+}
+
 type TarjetasSocketData = {
   user?: AuthenticatedRequestUser;
 };
@@ -71,6 +77,12 @@ export class TarjetasGateway
       return;
     }
 
+    if (authenticatedUser.rol === UserRole.OFICIAL) {
+      void client.join(buildTarjetasOfficialRoom(authenticatedUser.id));
+    } else {
+      void client.join(TARJETAS_GLOBAL_ROOM);
+    }
+
     this.logger.log(
       `Cliente conectado al namespace /tarjetas: socketId=${client.id} userId=${authenticatedUser.id} rol=${authenticatedUser.rol}`,
     );
@@ -91,20 +103,25 @@ export class TarjetasGateway
     );
   }
 
-  emitTarjetaCreated(payload: TarjetaRealtimePayloadDto): void {
-    this.server.emit(TarjetasRealtimeEvent.CREATED, payload);
+  emitTarjetaCreated(payload: TarjetaRealtimePayloadDto, ownerUserId: string): void {
+    this.server.to(TARJETAS_GLOBAL_ROOM).emit(TarjetasRealtimeEvent.CREATED, payload);
+    this.server
+      .to(buildTarjetasOfficialRoom(ownerUserId))
+      .emit(TarjetasRealtimeEvent.CREATED, payload);
   }
 
-  emitTarjetaUpdated(payload: TarjetaRealtimePayloadDto): void {
-    this.server.emit(TarjetasRealtimeEvent.UPDATED, payload);
+  emitTarjetaUpdated(payload: TarjetaRealtimePayloadDto, ownerUserId: string): void {
+    this.server.to(TARJETAS_GLOBAL_ROOM).emit(TarjetasRealtimeEvent.UPDATED, payload);
+    this.server
+      .to(buildTarjetasOfficialRoom(ownerUserId))
+      .emit(TarjetasRealtimeEvent.UPDATED, payload);
   }
 
   private ensureAllowedRole(user: AuthenticatedRequestUser): void {
     const allowedRoles = new Set<UserRole>([
       UserRole.OFICIAL,
-      UserRole.CONSULTA,
+      UserRole.SUP_PERITOS,
       UserRole.SUPERVISION,
-      UserRole.DIRECTOR,
     ]);
 
     if (allowedRoles.has(user.rol)) {

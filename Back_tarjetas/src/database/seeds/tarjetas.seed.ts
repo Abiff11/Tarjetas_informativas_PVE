@@ -2,6 +2,8 @@ import 'dotenv/config';
 import appDataSource from '../data-source';
 import { TarjetaInformativa } from '../../tarjetas/entities/tarjeta-informativa.entity';
 import { TarjetaVehiculo } from '../../tarjetas/entities/tarjeta-vehiculo.entity';
+import { User } from '../../users/entities/user.entity';
+import { UserRole } from '../../users/enums/user-role.enum';
 
 type SeedVehiculoInput = {
   numeroVehiculo: number;
@@ -29,6 +31,7 @@ type SeedVehiculoInput = {
 };
 
 type SeedTarjetaInput = {
+  ownerUserId: string;
   sector: string;
   fecha: string;
   horaInicio: string;
@@ -82,6 +85,12 @@ type AccidentProfile = {
   magnitudes: string[];
   resultsTemplates: string[];
   tipoAccidente: string;
+};
+
+type SeedOfficialProfile = {
+  id: string;
+  nombreCompleto: string;
+  grado: string;
 };
 
 const TOTAL_TARJETAS = 60;
@@ -758,6 +767,7 @@ function buildTarjeta(
   random: () => number,
   currentYear: number,
   sequence: number,
+  official: SeedOfficialProfile,
 ): SeedTarjetaInput {
   const profile = pickOne(random, ACCIDENT_PROFILES);
   const location = buildLocation(random);
@@ -765,8 +775,7 @@ function buildTarjeta(
   const times = buildTimeRange(random);
   const vehicleCount = randomInt(random, 1, 4);
   const victimProfile = buildVictimProfile(random, vehicleCount, profile);
-  const primerRespondiente = buildFullName(random);
-  const sameElaboraOfficer = random() <= 0.64;
+  const primerRespondiente = official.nombreCompleto;
   const includeGeodata = random() <= 0.93;
   const includeAgreementReason = random() <= 0.35;
   const includeReferences = random() <= 0.78;
@@ -788,17 +797,14 @@ function buildTarjeta(
     ),
   );
 
-  const elaboraNombre = sameElaboraOfficer ? primerRespondiente : buildFullName(random);
-  const elaboraGrado = sameElaboraOfficer
-    ? includeRespondienteGrade
-      ? pickOne(random, GRADES)
-      : undefined
-    : maybe(random, 0.84, () => pickOne(random, GRADES));
+  const elaboraNombre = official.nombreCompleto;
+  const elaboraGrado = official.grado;
   const primerRespondienteGrado = includeRespondienteGrade
-    ? pickOne(random, GRADES)
+    ? official.grado
     : undefined;
 
   return {
+    ownerUserId: official.id,
     sector: pickOne(random, SECTORS),
     fecha: buildDate(currentYear, sequence - 1),
     horaInicio: times.horaInicio,
@@ -839,19 +845,26 @@ function buildTarjeta(
   };
 }
 
-function buildSeedTarjetas(currentYear: number): SeedTarjetaInput[] {
+function buildSeedTarjetas(
+  currentYear: number,
+  officials: SeedOfficialProfile[],
+): SeedTarjetaInput[] {
   const random = createRandomGenerator(20260413);
 
   // Generamos variedad controlada para cubrir combinaciones de campos obligatorios
   // y opcionales sin perder reproducibilidad entre ejecuciones del seed.
   return Array.from({ length: TOTAL_TARJETAS }, (_, index) =>
-    buildTarjeta(random, currentYear, index + 1),
+    buildTarjeta(
+      random,
+      currentYear,
+      index + 1,
+      officials[index % officials.length],
+    ),
   );
 }
 
 async function run(): Promise<void> {
   const currentYear = new Date().getFullYear();
-  const seedTarjetas = buildSeedTarjetas(currentYear);
 
   await appDataSource.initialize();
 
@@ -859,6 +872,29 @@ async function run(): Promise<void> {
     await appDataSource.transaction(async (manager) => {
       const tarjetaRepository = manager.getRepository(TarjetaInformativa);
       const vehiculoRepository = manager.getRepository(TarjetaVehiculo);
+      const userRepository = manager.getRepository(User);
+      const oficialUsers = await userRepository.find({
+        where: {
+          activo: true,
+          rol: UserRole.OFICIAL,
+        },
+        order: {
+          username: 'ASC',
+        },
+      });
+
+      if (oficialUsers.length === 0) {
+        throw new Error(
+          'No hay usuarios oficiales activos. Ejecuta primero el seed de usuarios.',
+        );
+      }
+
+      const officials = oficialUsers.map((official) => ({
+        id: official.id,
+        nombreCompleto: official.nombreCompleto,
+        grado: official.grado,
+      }));
+      const seedTarjetas = buildSeedTarjetas(currentYear, officials);
 
       // This reset keeps seeded folios deterministic so the first card is always 001/currentYear.
       await manager.query(
@@ -869,6 +905,7 @@ async function run(): Promise<void> {
         const nomenclatura = buildTarjetaIdentifier(index + 1, currentYear);
         const tarjeta = await tarjetaRepository.save(
           tarjetaRepository.create({
+            ownerUserId: seedTarjeta.ownerUserId,
             sector: seedTarjeta.sector,
             fecha: seedTarjeta.fecha,
             horaInicio: seedTarjeta.horaInicio,
@@ -943,8 +980,11 @@ async function run(): Promise<void> {
       }
     });
 
+    const tarjetaRepository = appDataSource.getRepository(TarjetaInformativa);
+    const totalTarjetas = await tarjetaRepository.count();
+
     console.log(
-      `Tarjeta seed completed with ${seedTarjetas.length} cards starting at ${buildTarjetaIdentifier(
+      `Tarjeta seed completed with ${totalTarjetas} cards starting at ${buildTarjetaIdentifier(
         1,
         currentYear,
       )}.`,

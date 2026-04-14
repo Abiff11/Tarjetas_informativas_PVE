@@ -33,7 +33,7 @@ export function Sidebar({
         </div>
 
         <div className="sidebar__logo">
-          <div className="sidebar__brand-mark">PVE</div>
+          <img className="side_logo" src="../public/logo_PVE.png" alt="Logo PVE" />
           <span className="sidebar__logo-text">Tarjetas Informativas</span>
           <span className="sidebar__logo-sub">Front operativo</span>
         </div>

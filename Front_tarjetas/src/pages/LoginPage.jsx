@@ -53,64 +53,79 @@ export function LoginPage() {
 
   return (
     <div className="public-layout">
-      <section className="login">
-        <div className="login__panel">
-          <p className="login__eyebrow">Tarjetas Informativas - PVE</p>
-          <h1 className="login__title">Acceso al panel operativo</h1>
-          <p className="login__description">
-            Inicia sesion con tu usuario institucional para consultar o capturar
-            informacion segun tu rol.
-          </p>
+      <section className="login-shell" aria-labelledby="login-title">
+        <aside className="login-shell__brand" aria-label="Contexto institucional">
+          <div className="login-shell__brand-content">
+            <img className="login-shell__logo" src="/logo_PVE.png" alt="Logo PVE" />
+            <p className="login-shell__subtitle">Policia Vial Estatal</p>
+            <h1 className="login-shell__title">
+              Sistema Institucional de Tarjetas Informativas
+            </h1>
+            <p className="login-shell__context login-shell__context--body">
+              Acceso para el registro, seguimiento y consulta de tarjetas informativas
+              por personal autorizado.
+            </p>
+          </div>
+        </aside>
 
-          <form className="login__form" onSubmit={handleSubmit}>
-            <label className="login__field" htmlFor="username">
-              <span className="login__label">Usuario</span>
-              <input
-                autoComplete="username"
-                className="login__input"
-                id="username"
-                name="username"
-                onChange={handleInputChange}
-                placeholder="oficial.turno1"
-                required
-                type="text"
-                value={credentials.username}
-              />
-            </label>
+        <div className="login-shell__card-wrap">
+          <div className="login-card">
+            <p className="login-card__eyebrow">Acceso seguro</p>
+            <h1 className="login-card__title" id="login-title">
+              Iniciar sesion
+            </h1>
+            <p className="login-card__subtitle">
+              Ingresa tus credenciales institucionales para continuar.
+            </p>
 
-            <label className="login__field" htmlFor="password">
-              <span className="login__label">Contrasena</span>
-              <input
-                autoComplete="current-password"
-                className="login__input"
-                id="password"
-                name="password"
-                onChange={handleInputChange}
-                placeholder="Tu contrasena"
-                required
-                type="password"
-                value={credentials.password}
-              />
-            </label>
+            <form className="login-card__form" onSubmit={handleSubmit}>
+              <label className="login-card__field" htmlFor="username">
+                <span className="login-card__label">Usuario</span>
+                <input
+                  autoComplete="username"
+                  className="login-card__input"
+                  id="username"
+                  name="username"
+                  onChange={handleInputChange}
+                  placeholder="oficial.turno1"
+                  required
+                  type="text"
+                  value={credentials.username}
+                />
+              </label>
 
-            {errorMessage ? (
-              <p className="login__error" role="alert">
-                {errorMessage}
-              </p>
-            ) : null}
+              <label className="login-card__field" htmlFor="password">
+                <span className="login-card__label">Contrasena</span>
+                <input
+                  autoComplete="current-password"
+                  className="login-card__input"
+                  id="password"
+                  name="password"
+                  onChange={handleInputChange}
+                  placeholder="Tu contrasena"
+                  required
+                  type="password"
+                  value={credentials.password}
+                />
+              </label>
 
-            <button
-              className="btn btn--primary login__submit"
-              disabled={isSubmitting}
-              type="submit"
-            >
-              {isSubmitting ? 'Ingresando...' : 'Iniciar sesion'}
-            </button>
-          </form>
+              {errorMessage ? (
+                <p className="login-card__error" role="alert">
+                  {errorMessage}
+                </p>
+              ) : null}
 
-          <p className="login__hint">
-            El frontend usa `POST /auth/login` y valida la sesion con `GET /auth/me`.
-          </p>
+              <button
+                className="btn btn--primary login-card__submit"
+                disabled={isSubmitting}
+                type="submit"
+              >
+                {isSubmitting ? 'Ingresando...' : 'Iniciar sesion'}
+              </button>
+            </form>
+
+            <p className="login-card__footer">Uso exclusivo de personal autorizado.</p>
+          </div>
         </div>
       </section>
     </div>

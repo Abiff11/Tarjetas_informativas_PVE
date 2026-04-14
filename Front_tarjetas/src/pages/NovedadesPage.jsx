@@ -1,18 +1,20 @@
 ﻿import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { resolveTarjetasViewMetaByPathname } from "../auth/auth.constants";
 import { fetchTarjetaById, fetchTarjetas } from "../tarjetas/tarjetas.api";
+
 import {
-  buildObservaciones,
-  buildVehicleCausalidadLabel,
-  compareCardsByRecency,
   formatDateLabel,
   formatTimeLabel,
   getDisplayValue,
-  inferMagnitud,
   normalizeTarjeta,
-  normalizeText,
 } from "../tarjetas/tarjetas.formatters";
+import {
+  buildPresentationRows,
+  NOVEDADES_ROW_FIELDS,
+} from "./novedadesPresentationRows";
+
 import {
   connectTarjetasRealtime,
   TARJETAS_CONNECTION_STATUS,
@@ -25,18 +27,63 @@ const CONNECTION_STATUS_LABELS = {
   [TARJETAS_CONNECTION_STATUS.RECONNECTING]: "Reconectando",
 };
 
-function normalizeIdentifierToken(value) {
-  return normalizeText(value).toLowerCase().replace(/[^0-9a-z]/g, "");
+const VIEW_COPY_BY_MODE = {
+  mis_tarjetas: {
+    eyebrow: "Operación",
+    title: "Mis tarjetas",
+    subtitle:
+      "Consulta y seguimiento de tus tarjetas informativas registradas y actualizadas en tiempo real.",
+    reportLabel: "Tus tarjetas visibles",
+    reportDescription:
+      "La tabla muestra tus tarjetas con filtros operativos y actualización por socket.",
+  },
+  tarjetas_informativas: {
+    eyebrow: "Consulta operativa",
+    title: "Tarjetas informativas",
+    subtitle:
+      "Listado global de tarjetas informativas conforme se van registrando y actualizando.",
+    reportLabel: "Tarjetas visibles",
+    reportDescription:
+      "La tabla muestra el listado global con filtros operativos y actualización por socket.",
+  },
+};
+
+const DEFAULT_VIEW_COPY = VIEW_COPY_BY_MODE.tarjetas_informativas;
+
+function normalizeTextValue(value) {
+  if (typeof value !== "string") {
+    return "";
+  }
+
+  return value.trim();
 }
 
+function isTarjetaPendingForCompletion(tarjeta) {
+  const missingHoraTermino = !normalizeTextValue(tarjeta?.horaTermino);
+  const missingResultados = !normalizeTextValue(tarjeta?.resultados);
+
+  return missingHoraTermino || missingResultados;
+}
+
+function resolveListingPathFromMode(viewMode) {
+  if (viewMode === "mis_tarjetas") {
+    return "/mis-tarjetas";
+  }
+
+  return "/tarjetas-informativas";
+}
+
+
 function upsertCard(cards, tarjeta) {
+
   const normalizedTarjeta = normalizeTarjeta(tarjeta);
   const cardsWithoutCurrent = cards.filter(
     (currentCard) => currentCard.id !== normalizedTarjeta.id,
   );
 
-  return [...cardsWithoutCurrent, normalizedTarjeta].sort(compareCardsByRecency);
+  return [...cardsWithoutCurrent, normalizedTarjeta];
 }
+
 
 function buildRealtimeFallback(payload) {
   return normalizeTarjeta({
@@ -69,81 +116,20 @@ function buildRealtimeFallback(payload) {
   });
 }
 
-function buildSearchValue(card) {
-  const vehicleTokens = (card.vehiculos ?? []).flatMap((vehiculo) => [
-    vehiculo.conductorNombre,
-    vehiculo.placas,
-    vehiculo.marca,
-    vehiculo.tipo,
-    vehiculo.causalidad,
-  ]);
-
-  return [
-    card.nomenclatura,
-    card.sector,
-    card.tipoAccidente,
-    card.lugar,
-    card.causalidad,
-    card.primerRespondiente,
-    card.primerRespondienteUnidad,
-    card.turno,
-    card.unidad,
-    ...vehicleTokens,
-  ]
-    .map((value) => normalizeText(value).toLowerCase())
-    .filter(Boolean)
-    .join(" ");
-}
-
-function buildIdentifierSearchValue(card) {
-  return normalizeIdentifierToken(card.nomenclatura);
-}
-
-function filterCards(cards, filters) {
-  const normalizedSearch = normalizeText(filters.search).toLowerCase();
-  const normalizedIdentifierSearch = normalizeIdentifierToken(filters.search);
-
-  return cards.filter((card) => {
-    const cardDate = normalizeText(card.fecha);
-    const matchesSearch =
-      !normalizedSearch ||
-      buildSearchValue(card).includes(normalizedSearch) ||
-      (normalizedIdentifierSearch &&
-        buildIdentifierSearchValue(card).includes(normalizedIdentifierSearch));
-    const matchesFrom = !filters.dateFrom || cardDate >= filters.dateFrom;
-    const matchesTo = !filters.dateTo || cardDate <= filters.dateTo;
-
-    return matchesSearch && matchesFrom && matchesTo;
-  });
-}
-
-function buildStatusLabel(card) {
-  if ((card.muertos ?? 0) > 0) {
-    return "Critico";
-  }
-
-  if ((card.heridos ?? 0) > 0) {
-    return "Lesionados";
-  }
-
-  return "Solo danos";
-}
-
-function buildStatusBadgeClass(card) {
-  if ((card.muertos ?? 0) > 0) {
-    return "badge badge--danger";
-  }
-
-  if ((card.heridos ?? 0) > 0) {
-    return "badge badge--warning";
-  }
-
-  return "badge badge--success";
-}
 
 export function NovedadesPage() {
+
   const navigate = useNavigate();
+  const location = useLocation();
   const { token, user } = useAuth();
+  const tarjetasViewMeta = useMemo(
+    () => resolveTarjetasViewMetaByPathname(location.pathname),
+    [location.pathname],
+  );
+  const viewMode = tarjetasViewMeta?.viewKey ?? "tarjetas_informativas";
+  const currentViewCopy = VIEW_COPY_BY_MODE[viewMode] ?? DEFAULT_VIEW_COPY;
+  const detailFromPath = resolveListingPathFromMode(viewMode);
+
   const [cards, setCards] = useState([]);
   const [connectionStatus, setConnectionStatus] = useState(
     TARJETAS_CONNECTION_STATUS.DISCONNECTED,
@@ -177,9 +163,7 @@ export function NovedadesPage() {
           return;
         }
 
-        setCards(
-          mergedCards.map(normalizeTarjeta).sort(compareCardsByRecency),
-        );
+        setCards(mergedCards.map(normalizeTarjeta));
       } catch (error) {
         if (!isMounted) {
           return;
@@ -265,10 +249,11 @@ export function NovedadesPage() {
     };
   }, [token]);
 
-  const filteredCards = useMemo(
-    () => filterCards(cards, filters),
+  const filteredRows = useMemo(
+    () => buildPresentationRows(cards, filters),
     [cards, filters],
   );
+
 
   function handleFilterChange(event) {
     const { name, value } = event.target;
@@ -287,21 +272,56 @@ export function NovedadesPage() {
     });
   }
 
-  function openCardDetail(cardId) {
-    navigate(`/tarjetas/${cardId}`);
+  function buildStatusLabelFromRow(row) {
+    if ((Number(row[NOVEDADES_ROW_FIELDS.DEATHS]) || 0) > 0) {
+      return "Critico";
+    }
+
+    if ((Number(row[NOVEDADES_ROW_FIELDS.INJURED]) || 0) > 0) {
+      return "Lesionados";
+    }
+
+    return "Solo daños";
   }
 
+  function buildStatusBadgeClassFromRow(row) {
+    if ((Number(row[NOVEDADES_ROW_FIELDS.DEATHS]) || 0) > 0) {
+      return "badge badge--danger";
+    }
+
+    if ((Number(row[NOVEDADES_ROW_FIELDS.INJURED]) || 0) > 0) {
+      return "badge badge--warning";
+    }
+
+    return "badge badge--success";
+  }
+
+  function openCardDetail(cardId) {
+    navigate(`/tarjetas/${cardId}`, {
+      state: {
+        from: detailFromPath,
+      },
+    });
+  }
+
+  function openCardCompletion(event, cardId) {
+    event.stopPropagation();
+    navigate(`/tarjetas/${cardId}/completar`);
+  }
+
+  const canShowCompletionAction =
+    viewMode === "mis_tarjetas" && user?.rol === "oficial";
+
   return (
+
     <div className="novedades-page">
       <section className="novedades-shell">
         <div className="novedades-shell__top">
           <div className="novedades-intro">
-            <p className="hero-card__eyebrow">Consulta operativa</p>
-            <h2 className="novedades-page__title">Novedades</h2>
-            <p className="novedades-page__subtitle">
-              Listado en tiempo real de tarjetas informativas conforme se van
-              registrando y actualizando.
-            </p>
+            <p className="hero-card__eyebrow">{currentViewCopy.eyebrow}</p>
+            <h2 className="novedades-page__title">{currentViewCopy.title}</h2>
+            <p className="novedades-page__subtitle">{currentViewCopy.subtitle}</p>
+
           </div>
 
           <div className="novedades-shell__meta">
@@ -317,11 +337,10 @@ export function NovedadesPage() {
         </div>
 
         <div className="novedades-report-bar">
-          <strong>{filteredCards.length} tarjetas visibles</strong>
-            <span>
-              La tabla se alimenta de `GET /tarjetas` y se actualiza por socket
-              con `tarjeta.created` y `tarjeta.updated`.
-          </span>
+            <strong>{filteredRows.length} {currentViewCopy.reportLabel}</strong>
+
+            <span>{currentViewCopy.reportDescription}</span>
+
         </div>
       </section>
 
@@ -330,7 +349,7 @@ export function NovedadesPage() {
       ) : null}
       {isLoading ? (
         <p className="page-feedback loading">
-          Cargando tarjetas desde el backend...
+          Cargando tarjetas informativas...
         </p>
       ) : null}
 
@@ -340,7 +359,7 @@ export function NovedadesPage() {
             className="search-input"
             name="search"
             onChange={handleFilterChange}
-            placeholder="Buscar por tarjeta, lugar, placas, conductor, unidad o causalidad"
+            placeholder="Buscar por tarjeta, fecha, hora, tipo, lugar, unidad, observaciones o causalidad"
             type="search"
             value={filters.search}
           />
@@ -374,10 +393,11 @@ export function NovedadesPage() {
           <table className="data-table">
             <thead>
               <tr>
-                <th>Tarjeta</th>
+                <th>ID</th>
+                <th>Tarjeta informativa</th>
+
                 <th>Fecha</th>
                 <th>Hora</th>
-                <th>Sector</th>
                 <th>Tipo</th>
                 <th>Lugar</th>
                 <th>Estado</th>
@@ -386,45 +406,65 @@ export function NovedadesPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredCards.length > 0 ? (
-                filteredCards.map((card) => (
-                  <tr
-                    key={card.id}
-                    className="novedades-table__row"
-                    onClick={() => openCardDetail(card.id)}
-                  >
-                    <td>
-                      <strong>{getDisplayValue(card.nomenclatura)}</strong>
-                    </td>
-                    <td>{formatDateLabel(card.fecha)}</td>
-                    <td>{formatTimeLabel(card.horaInicio)}</td>
-                    <td>{getDisplayValue(card.sector)}</td>
-                    <td title={buildVehicleCausalidadLabel(card)}>
-                      <div className="novedades-cell novedades-cell--md">
-                        {getDisplayValue(card.tipoAccidente || inferMagnitud(card))}
-                      </div>
-                    </td>
-                    <td title={card.lugar}>
-                      <div className="novedades-cell novedades-cell--lg">
-                        {getDisplayValue(card.lugar)}
-                      </div>
-                    </td>
-                    <td>
-                      <span className={buildStatusBadgeClass(card)}>
-                        {buildStatusLabel(card)}
-                      </span>
-                    </td>
-                    <td>{getDisplayValue(card.unidad || card.primerRespondienteUnidad)}</td>
-                    <td title={buildObservaciones(card, 2)}>
-                      <div className="novedades-cell novedades-cell--lg">
-                        {buildObservaciones(card, 2)}
-                      </div>
-                    </td>
-                  </tr>
-                ))
+              {filteredRows.length > 0 ? (
+                filteredRows.map(({ cardId, row }) => {
+                  const tarjeta = cards.find((card) => card.id === cardId);
+                  const isPendingForCompletion = isTarjetaPendingForCompletion(tarjeta);
+
+                  return (
+                    <tr
+                      key={cardId}
+                      className="novedades-table__row"
+                      onClick={() => openCardDetail(cardId)}
+                    >
+                      <td>
+                        <strong>{getDisplayValue(row[NOVEDADES_ROW_FIELDS.PRESENTATION_ID])}</strong>
+                      </td>
+                      <td>
+                        <strong>{getDisplayValue(row[NOVEDADES_ROW_FIELDS.CARD])}</strong>
+                      </td>
+                      <td>{formatDateLabel(row[NOVEDADES_ROW_FIELDS.DATE])}</td>
+                      <td>{formatTimeLabel(row[NOVEDADES_ROW_FIELDS.TIME])}</td>
+                      <td title={getDisplayValue(row[NOVEDADES_ROW_FIELDS.DETERMINING_CAUSE])}>
+                        <div className="novedades-cell novedades-cell--md">
+                          {getDisplayValue(
+                            row[NOVEDADES_ROW_FIELDS.ACCIDENT_TYPE] || row[NOVEDADES_ROW_FIELDS.ACCIDENT_MAGNITUDE],
+                          )}
+                        </div>
+                      </td>
+                      <td title={row[NOVEDADES_ROW_FIELDS.LOCATION]}>
+                        <div className="novedades-cell novedades-cell--lg">
+                          {getDisplayValue(row[NOVEDADES_ROW_FIELDS.LOCATION])}
+                        </div>
+                      </td>
+                      <td>
+                        <span className={buildStatusBadgeClassFromRow(row)}>
+                          {buildStatusLabelFromRow(row)}
+                        </span>
+                      </td>
+                      <td>{getDisplayValue(row[NOVEDADES_ROW_FIELDS.UNIT])}</td>
+                      <td title={getDisplayValue(row[NOVEDADES_ROW_FIELDS.OBSERVATIONS])}>
+                        <div className="novedades-cell novedades-cell--lg">
+                          {getDisplayValue(row[NOVEDADES_ROW_FIELDS.OBSERVATIONS])}
+                        </div>
+                        {canShowCompletionAction && isPendingForCompletion ? (
+                          <button
+                            className="btn btn--secondary btn--sm"
+                            onClick={(event) => openCardCompletion(event, cardId)}
+                            type="button"
+                          >
+                            Completar
+                          </button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })
               ) : (
+
                 <tr>
                   <td className="table-empty empty-state" colSpan={9}>
+
                     No hay tarjetas que coincidan con los filtros actuales.
                   </td>
                 </tr>

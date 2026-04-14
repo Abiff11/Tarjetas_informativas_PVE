@@ -48,6 +48,7 @@ export class CreateTarjetasInformativasSchema1775805600000
         "observaciones" text,
         "turno" character varying(50),
         "unidad" character varying(100),
+        "owner_user_id" uuid NOT NULL,
         "created_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
         "updated_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
         "deleted_at" TIMESTAMPTZ,
@@ -100,7 +101,7 @@ export class CreateTarjetasInformativasSchema1775805600000
     `);
 
     await queryRunner.query(`
-      CREATE TYPE "user_role_enum" AS ENUM ('oficial', 'consulta', 'supervision', 'director')
+      CREATE TYPE "user_role_enum" AS ENUM ('oficial', 'sup_peritos', 'supervision', 'director_general')
     `);
 
     await queryRunner.query(`
@@ -120,6 +121,12 @@ export class CreateTarjetasInformativasSchema1775805600000
         CONSTRAINT "PK_users_id" PRIMARY KEY ("id"),
         CONSTRAINT "uq_users_username" UNIQUE ("username")
       )
+    `);
+
+    await queryRunner.query(`
+      ALTER TABLE "tarjetas_informativas"
+      ADD CONSTRAINT "FK_tarjetas_informativas_owner_user_id"
+      FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE RESTRICT
     `);
 
     await queryRunner.query(
@@ -196,6 +203,9 @@ export class CreateTarjetasInformativasSchema1775805600000
     );
     await queryRunner.query(`DROP INDEX IF EXISTS "idx_tarjetas_informativas_sector"`);
     await queryRunner.query(`DROP INDEX IF EXISTS "idx_tarjetas_informativas_fecha"`);
+    await queryRunner.query(
+      `ALTER TABLE "tarjetas_informativas" DROP CONSTRAINT IF EXISTS "FK_tarjetas_informativas_owner_user_id"`,
+    );
     await queryRunner.query(`DROP TABLE IF EXISTS "users"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "tarjeta_vehiculos"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "tarjetas_informativas"`);

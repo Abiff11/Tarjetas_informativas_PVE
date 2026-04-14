@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext';
+import {
+  resolveTarjetasReturnFallbackPath,
+  resolveTarjetasViewMetaByPathname,
+} from '../auth/auth.constants';
 import { fetchTarjetaById } from '../tarjetas/tarjetas.api';
 import {
   buildVehicleCausalidadLabel,
@@ -7,7 +12,6 @@ import {
   formatDateLabel,
   formatTimeLabel,
   getDisplayValue,
-  inferMagnitud,
   normalizeTarjeta,
 } from '../tarjetas/tarjetas.formatters';
 
@@ -51,25 +55,25 @@ function buildGeneralItems(card) {
     { label: 'Fecha', value: formatDateLabel(card.fecha) },
     { label: 'Hora de inicio', value: formatTimeLabel(card.horaInicio) },
     {
-      label: 'Hora de termino',
+      label: 'Hora de término',
       value: card.horaTermino ? formatTimeLabel(card.horaTermino) : EMPTY_VALUE,
     },
     { label: 'Sector', value: getDisplayValue(card.sector) },
     { label: 'Lugar', value: getDisplayValue(card.lugar) },
     {
-      label: 'Direccion geocodificada',
+      label: 'Dirección geocodificada',
       value: getDisplayValue(card.direccionCompleta),
     },
     { label: 'Coordenadas', value: coordenadas },
     { label: 'Calle', value: getDisplayValue(card.calle) },
-    { label: 'Numero exterior', value: getDisplayValue(card.numeroExterior) },
+    { label: 'Número exterior', value: getDisplayValue(card.numeroExterior) },
     { label: 'Colonia', value: getDisplayValue(card.colonia) },
     { label: 'Municipio', value: getDisplayValue(card.municipio) },
     { label: 'Estado', value: getDisplayValue(card.estado) },
-    { label: 'Codigo postal', value: getDisplayValue(card.codigoPostal) },
+    { label: 'Código postal', value: getDisplayValue(card.codigoPostal) },
     {
       label: 'Magnitud del accidente',
-      value: getDisplayValue(card.magnitudAccidente || inferMagnitud(card)),
+      value: getDisplayValue(card.magnitudAccidente),
     },
     { label: 'Tipo de accidente', value: getDisplayValue(card.tipoAccidente) },
     {
@@ -77,7 +81,7 @@ function buildGeneralItems(card) {
       value: buildVehicleCausalidadLabel(card),
     },
     {
-      label: 'Vehiculos involucrados',
+      label: 'Vehículos involucrados',
       value: String(card.vehiculos?.length ?? 0),
     },
     {
@@ -103,7 +107,7 @@ function buildRespondienteItems(card) {
       value: getDisplayValue(card.primerRespondienteGrado),
     },
     {
-      label: 'Acompanantes',
+      label: 'Acompañantes',
       value: getDisplayValue(card.primerRespondienteAcompanantesCantidad),
     },
     {
@@ -119,7 +123,7 @@ function buildRespondienteItems(card) {
       value: getDisplayValue(card.elaboraGrado),
     },
     {
-      label: 'Adscripcion',
+      label: 'Adscripción',
       value: getDisplayValue(card.elaboraAdscripcion),
     },
   ];
@@ -129,7 +133,7 @@ function buildSeguimientoItems(card) {
   return [
     { label: 'Tipo de acuerdo', value: getDisplayValue(card.tipoAcuerdo) },
     {
-      label: 'Motivo puesta a disposicion del M.P.',
+      label: 'Motivo puesta a disposición del M.P.',
       value: getDisplayValue(card.motivoPuestaMp),
     },
   ];
@@ -138,7 +142,7 @@ function buildSeguimientoItems(card) {
 function buildVehicleItems(vehicle) {
   return [
     {
-      label: 'Numero de vehiculo',
+      label: 'Número de vehículo',
       value: getDisplayValue(vehicle.numeroVehiculo),
     },
     { label: 'Clase', value: getDisplayValue(vehicle.claseVehiculo) },
@@ -151,7 +155,7 @@ function buildVehicleItems(vehicle) {
       value: getDisplayValue(vehicle.estadoPlacas),
     },
     { label: 'Modelo', value: getDisplayValue(vehicle.modelo) },
-    { label: 'Numero de serie', value: getDisplayValue(vehicle.numeroSerie) },
+    {       label: 'Número de serie', value: getDisplayValue(vehicle.numeroSerie) },
     {
       label: 'Nombre del conductor',
       value: getDisplayValue(vehicle.conductorNombre),
@@ -165,12 +169,12 @@ function buildVehicleItems(vehicle) {
       value: getDisplayValue(vehicle.conductorEdad),
     },
     {
-      label: 'Estado clinico',
+      label: 'Estado clínico',
       value: getDisplayValue(vehicle.estadoClinico),
     },
     { label: 'Servicio', value: getDisplayValue(vehicle.servicio) },
     {
-      label: 'Sitio / razon social',
+      label: 'Sitio / razón social',
       value: getDisplayValue(vehicle.sitioRazonSocial),
     },
     {
@@ -184,9 +188,9 @@ function buildVehicleItems(vehicle) {
     { label: 'Domicilio', value: getDisplayValue(vehicle.domicilio) },
     { label: 'Causalidad', value: getDisplayValue(vehicle.causalidad) },
     { label: 'Aseguradora', value: getDisplayValue(vehicle.aseguradora) },
-    { label: 'Danos', value: getDisplayValue(vehicle.danos) },
+    { label: 'Daños', value: getDisplayValue(vehicle.danos) },
     {
-      label: 'Estimado de danos',
+      label: 'Estimado de daños',
       value: getDisplayValue(vehicle.estimadoDanos),
     },
   ];
@@ -194,7 +198,21 @@ function buildVehicleItems(vehicle) {
 
 export function TarjetaDetailPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { user } = useAuth();
   const { tarjetaId } = useParams();
+  const listingFromState = location.state?.from;
+  const isValidListingFromState =
+    typeof listingFromState === 'string' &&
+    Boolean(resolveTarjetasViewMetaByPathname(listingFromState));
+  const returnPath = isValidListingFromState
+    ? listingFromState
+    : resolveTarjetasReturnFallbackPath(user?.rol);
+  const returnButtonLabel = returnPath === '/mis-tarjetas'
+    ? 'Volver a mis tarjetas'
+    : returnPath === '/tarjetas-informativas'
+      ? 'Volver a tarjetas informativas'
+      : 'Volver';
   const [card, setCard] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -269,17 +287,17 @@ export function TarjetaDetailPage() {
               {card ? getDisplayValue(card.nomenclatura) : 'Detalle de tarjeta'}
             </h2>
             <p className="novedades-page__subtitle">
-              Vista completa de la tarjeta informativa seleccionada.
+              Vista completa de la tarjeta informativa dentro del flujo actual.
             </p>
           </div>
 
           <div className="novedades-shell__meta">
             <button
               className="btn btn--secondary"
-              onClick={() => navigate('/novedades')}
+              onClick={() => navigate(returnPath)}
               type="button"
             >
-              Volver a novedades
+              {returnButtonLabel}
             </button>
           </div>
         </div>
@@ -313,7 +331,7 @@ export function TarjetaDetailPage() {
           </DetailSection>
 
           <DetailSection
-            description="Datos del primer respondiente y de quien elaboro la tarjeta."
+             description="Datos del primer respondiente y de quien elaboró la tarjeta."
             title="Personal responsable"
           >
             <DetailList items={respondienteItems} />
@@ -349,7 +367,7 @@ export function TarjetaDetailPage() {
           </DetailSection>
 
           <DetailSection
-            description="Se listan todos los vehiculos vinculados a la tarjeta."
+            description="Se listan todos los vehículos vinculados a la tarjeta."
             title="Vehiculos vinculados"
           >
             <div className="tarjeta-detail-vehicles">
@@ -370,9 +388,9 @@ export function TarjetaDetailPage() {
                   </article>
                 ))
               ) : (
-                <p className="empty-state__copy">
-                  La tarjeta no tiene vehiculos vinculados.
-                </p>
+                    <p className="empty-state__copy">
+                      La tarjeta no tiene vehículos vinculados.
+                    </p>
               )}
             </div>
           </DetailSection>

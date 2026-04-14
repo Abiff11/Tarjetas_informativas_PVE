@@ -10,6 +10,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseGuards,
   ValidationPipe,
 } from '@nestjs/common';
@@ -23,8 +24,10 @@ import {
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { AuthenticatedRequestUser } from '../auth/strategies/jwt.strategy';
 import { UserRole } from '../users/enums/user-role.enum';
 import { CreateTarjetaDto } from './dto/create-tarjeta.dto';
+import { QueryKpiSummaryDto } from './dto/query-kpi-summary.dto';
 import { QueryTarjetasDto } from './dto/query-tarjetas.dto';
 import { ReverseGeocodeQueryDto } from './dto/reverse-geocode-query.dto';
 import { UpdateTarjetaDto } from './dto/update-tarjeta.dto';
@@ -36,6 +39,10 @@ const requestValidationPipe = new ValidationPipe({
   forbidNonWhitelisted: true,
   transform: true,
 });
+
+type AuthenticatedHttpRequest = {
+  user: AuthenticatedRequestUser;
+};
 
 @ApiTags('tarjetas')
 @Controller('tarjetas')
@@ -57,34 +64,36 @@ export class TarjetasController {
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Body(requestValidationPipe) createTarjetaDto: CreateTarjetaDto,
+    @Req() request: AuthenticatedHttpRequest,
   ) {
-    return this.tarjetasService.create(createTarjetaDto);
+    return this.tarjetasService.create(createTarjetaDto, request.user);
   }
 
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(
     UserRole.OFICIAL,
-    UserRole.CONSULTA,
+    UserRole.SUP_PERITOS,
     UserRole.SUPERVISION,
-    UserRole.DIRECTOR,
   )
   @ApiBearerAuth('jwt-auth')
   @ApiOperation({ summary: 'Listar tarjetas informativas con paginacion' })
   @ApiResponse({ status: 200, description: 'Lista de tarjetas' })
   @ApiResponse({ status: 401, description: 'No autenticado' })
   @ApiResponse({ status: 403, description: 'Sin permisos' })
-  async findAll(@Query(requestValidationPipe) query: QueryTarjetasDto) {
-    return this.tarjetasService.findAll(query);
+  async findAll(
+    @Query(requestValidationPipe) query: QueryTarjetasDto,
+    @Req() request: AuthenticatedHttpRequest,
+  ) {
+    return this.tarjetasService.findAll(query, request.user);
   }
 
   @Get('geocoding/reverse')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(
     UserRole.OFICIAL,
-    UserRole.CONSULTA,
+    UserRole.SUP_PERITOS,
     UserRole.SUPERVISION,
-    UserRole.DIRECTOR,
   )
   @ApiBearerAuth('jwt-auth')
   @ApiOperation({
@@ -105,13 +114,29 @@ export class TarjetasController {
     return this.tarjetasGeocodingService.reverseGeocode(query.lat, query.lng);
   }
 
+  @Get('kpis/summary')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPERVISION, UserRole.DIRECTOR_GENERAL)
+  @ApiBearerAuth('jwt-auth')
+  @ApiOperation({
+    summary: 'Obtener resumen ejecutivo de KPIs sin exponer listado operativo',
+  })
+  @ApiResponse({ status: 200, description: 'Resumen KPI generado' })
+  @ApiResponse({ status: 401, description: 'No autenticado' })
+  @ApiResponse({ status: 403, description: 'Sin permisos' })
+  async getKpiSummary(
+    @Query(requestValidationPipe) query: QueryKpiSummaryDto,
+    @Req() request: AuthenticatedHttpRequest,
+  ) {
+    return this.tarjetasService.getKpiSummary(request.user, query);
+  }
+
   @Get(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(
     UserRole.OFICIAL,
-    UserRole.CONSULTA,
+    UserRole.SUP_PERITOS,
     UserRole.SUPERVISION,
-    UserRole.DIRECTOR,
   )
   @ApiBearerAuth('jwt-auth')
   @ApiOperation({ summary: 'Obtener una tarjeta por ID' })
@@ -120,8 +145,11 @@ export class TarjetasController {
   @ApiResponse({ status: 401, description: 'No autenticado' })
   @ApiResponse({ status: 403, description: 'Sin permisos' })
   @ApiResponse({ status: 404, description: 'Tarjeta no encontrada' })
-  async findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.tarjetasService.findOne(id);
+  async findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() request: AuthenticatedHttpRequest,
+  ) {
+    return this.tarjetasService.findOne(id, request.user);
   }
 
   @Patch(':id')
@@ -138,8 +166,9 @@ export class TarjetasController {
   async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body(requestValidationPipe) updateTarjetaDto: UpdateTarjetaDto,
+    @Req() request: AuthenticatedHttpRequest,
   ) {
-    return this.tarjetasService.update(id, updateTarjetaDto);
+    return this.tarjetasService.update(id, updateTarjetaDto, request.user);
   }
 
   @Delete(':id')
@@ -153,7 +182,10 @@ export class TarjetasController {
   @ApiResponse({ status: 403, description: 'Sin permisos (solo OFICIAL)' })
   @ApiResponse({ status: 404, description: 'Tarjeta no encontrada' })
   @HttpCode(HttpStatus.OK)
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.tarjetasService.softDelete(id);
+  async remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() request: AuthenticatedHttpRequest,
+  ) {
+    return this.tarjetasService.softDelete(id, request.user);
   }
 }

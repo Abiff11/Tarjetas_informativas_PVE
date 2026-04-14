@@ -1,11 +1,17 @@
-﻿import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { resolveTarjetasReturnFallbackPath } from "../auth/auth.constants";
 import { EventLocationPicker } from "../components/EventLocationPicker";
+import { normalizeTarjeta } from "../tarjetas/tarjetas.formatters";
 import {
   createTarjeta,
+  fetchTarjetaById,
   reverseGeocodeTarjetaLocation,
+  updateTarjeta,
 } from "../tarjetas/tarjetas.api";
+
+
 
 const PRIMER_RESPONDIENTE_MODE = Object.freeze({
   SELF: "yo",
@@ -33,6 +39,8 @@ const SECTOR_OPTIONS = [
   "Foraneos costa poniente",
   "Foraneos mixteca",
 ];
+
+const TURNO_OPTIONS = ["Matutino", "Vespertino", "Nocturno"];
 
 function buildAuthenticatedUserFullName(user) {
   const authenticatedUserFullName = [
@@ -120,6 +128,130 @@ function createInitialForm(user) {
 function buildAutomaticIdentifierExample() {
   return `001/${new Date().getFullYear()}`;
 }
+
+function normalizeTextValue(value) {
+  if (typeof value !== "string") {
+    return "";
+  }
+
+  return value.trim();
+}
+
+function isTarjetaPendingForCompletion(tarjeta) {
+  const missingHoraTermino = !normalizeTextValue(tarjeta?.horaTermino);
+  const missingResultados = !normalizeTextValue(tarjeta?.resultados);
+
+  return missingHoraTermino || missingResultados;
+}
+
+function formatTimeForInput(value) {
+  return normalizeTextValue(value).slice(0, 5);
+}
+
+function mapVehiculoToForm(vehiculo, fallbackNumeroVehiculo) {
+  return {
+    numeroVehiculo: vehiculo?.numeroVehiculo ?? fallbackNumeroVehiculo,
+    claseVehiculo: vehiculo?.claseVehiculo ?? "",
+    marca: vehiculo?.marca ?? "",
+    tipo: vehiculo?.tipo ?? "",
+    color: vehiculo?.color ?? "",
+    placas: vehiculo?.placas ?? "",
+    estadoPlacas: vehiculo?.estadoPlacas ?? "",
+    modelo:
+      vehiculo?.modelo === null || vehiculo?.modelo === undefined
+        ? ""
+        : String(vehiculo.modelo),
+    numeroSerie: vehiculo?.numeroSerie ?? "",
+    conductorNombre: vehiculo?.conductorNombre ?? "",
+    conductorEdad:
+      vehiculo?.conductorEdad === null || vehiculo?.conductorEdad === undefined
+        ? ""
+        : String(vehiculo.conductorEdad),
+    estadoClinico: vehiculo?.estadoClinico ?? "",
+    danos: vehiculo?.danos ?? "",
+    estimadoDanos: vehiculo?.estimadoDanos ?? "",
+    aseguradora: vehiculo?.aseguradora ?? "",
+    domicilio: vehiculo?.domicilio ?? "",
+    propietarioNombre: vehiculo?.propietarioNombre ?? "",
+    propietarioEdad:
+      vehiculo?.propietarioEdad === null || vehiculo?.propietarioEdad === undefined
+        ? ""
+        : String(vehiculo.propietarioEdad),
+    causalidad: vehiculo?.causalidad ?? "",
+    conductorSexo: vehiculo?.conductorSexo ?? "",
+    servicio: vehiculo?.servicio ?? "",
+    sitioRazonSocial: vehiculo?.sitioRazonSocial ?? "",
+  };
+}
+
+function mapTarjetaToForm(tarjeta, user) {
+  const normalizedTarjeta = normalizeTarjeta(tarjeta);
+  const baseForm = createInitialForm(user);
+  const vehiculos = normalizedTarjeta.vehiculos?.length
+    ? normalizedTarjeta.vehiculos.map((vehiculo, index) =>
+        mapVehiculoToForm(vehiculo, index + 1),
+      )
+    : [createEmptyVehiculo(1)];
+
+  return {
+    ...baseForm,
+    sector: normalizedTarjeta.sector ?? "",
+    fecha: normalizedTarjeta.fecha ?? "",
+    horaInicio: formatTimeForInput(normalizedTarjeta.horaInicio),
+    horaTermino: formatTimeForInput(normalizedTarjeta.horaTermino),
+    lugar: normalizedTarjeta.lugar ?? "",
+    latitud: normalizedTarjeta.latitud ?? null,
+    longitud: normalizedTarjeta.longitud ?? null,
+    direccionCompleta: normalizedTarjeta.direccionCompleta ?? "",
+    calle: normalizedTarjeta.calle ?? "",
+    numeroExterior: normalizedTarjeta.numeroExterior ?? "",
+    colonia: normalizedTarjeta.colonia ?? "",
+    municipio: normalizedTarjeta.municipio ?? "",
+    estado: normalizedTarjeta.estado ?? "",
+    codigoPostal: normalizedTarjeta.codigoPostal ?? "",
+    referencias: normalizedTarjeta.referencias ?? "",
+    primerRespondienteMode: PRIMER_RESPONDIENTE_MODE.OTHER,
+    primerRespondienteGrado: normalizedTarjeta.primerRespondienteGrado ?? "",
+    primerRespondiente: normalizedTarjeta.primerRespondiente ?? "",
+    primerRespondienteAcompanantesCantidad:
+      normalizedTarjeta.primerRespondienteAcompanantesCantidad === null ||
+      normalizedTarjeta.primerRespondienteAcompanantesCantidad === undefined
+        ? ""
+        : String(normalizedTarjeta.primerRespondienteAcompanantesCantidad),
+    primerRespondienteUnidad: normalizedTarjeta.primerRespondienteUnidad ?? "",
+    resultados: normalizedTarjeta.resultados ?? "",
+    elaboraMode: PRIMER_RESPONDIENTE_MODE.OTHER,
+    elaboraGrado: normalizedTarjeta.elaboraGrado ?? "",
+    elaboraNombre: normalizedTarjeta.elaboraNombre ?? "",
+    elaboraAdscripcion: normalizedTarjeta.elaboraAdscripcion ?? "",
+    tipoAccidente: normalizedTarjeta.tipoAccidente ?? "",
+    magnitudAccidente: normalizedTarjeta.magnitudAccidente ?? "",
+    personasInvolucradas:
+      normalizedTarjeta.personasInvolucradas === null ||
+      normalizedTarjeta.personasInvolucradas === undefined
+        ? ""
+        : String(normalizedTarjeta.personasInvolucradas),
+    muertos:
+      normalizedTarjeta.muertos === null || normalizedTarjeta.muertos === undefined
+        ? ""
+        : String(normalizedTarjeta.muertos),
+    heridos:
+      normalizedTarjeta.heridos === null || normalizedTarjeta.heridos === undefined
+        ? ""
+        : String(normalizedTarjeta.heridos),
+    ilesos:
+      normalizedTarjeta.ilesos === null || normalizedTarjeta.ilesos === undefined
+        ? ""
+        : String(normalizedTarjeta.ilesos),
+    tipoAcuerdo: normalizedTarjeta.tipoAcuerdo ?? "",
+    motivoPuestaMp: normalizedTarjeta.motivoPuestaMp ?? "",
+    observaciones: normalizedTarjeta.observaciones ?? "",
+    turno: normalizedTarjeta.turno ?? "",
+    unidad: normalizedTarjeta.unidad ?? "",
+    vehiculos,
+  };
+}
+
 
 function normalizeRequiredText(value) {
   return value.trim();
@@ -381,16 +513,26 @@ function FieldError({ message }) {
 export function NuevaTarjetaPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { tarjetaId } = useParams();
+  const isEditMode = Boolean(tarjetaId);
+  const tarjetasFlowReturnPath = resolveTarjetasReturnFallbackPath(user?.rol);
   const [form, setForm] = useState(() => createInitialForm(user));
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResolvingLocation, setIsResolvingLocation] = useState(false);
+  const [isLoadingTarjeta, setIsLoadingTarjeta] = useState(isEditMode);
+  const [isCompletionBlocked, setIsCompletionBlocked] = useState(false);
   const [locationError, setLocationError] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [submitSuccess, setSubmitSuccess] = useState("");
   const geocodingRequestIdRef = useRef(0);
 
+
   useEffect(() => {
+    if (isEditMode) {
+      return;
+    }
+
     const authenticatedUserFullName = buildAuthenticatedUserFullName(user);
 
     setForm((currentForm) => ({
@@ -412,7 +554,66 @@ export function NuevaTarjetaPage() {
           ? authenticatedUserFullName
           : currentForm.elaboraNombre,
     }));
-  }, [user]);
+  }, [isEditMode, user]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    if (!isEditMode || !tarjetaId) {
+      setIsLoadingTarjeta(false);
+      setIsCompletionBlocked(false);
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    async function loadTarjetaForEdit() {
+      setIsLoadingTarjeta(true);
+      setIsCompletionBlocked(false);
+      setSubmitError("");
+      setSubmitSuccess("");
+
+      try {
+        const tarjeta = await fetchTarjetaById(tarjetaId);
+
+        if (!isMounted) {
+          return;
+        }
+
+        if (!isTarjetaPendingForCompletion(tarjeta)) {
+          setIsCompletionBlocked(true);
+          setSubmitError(
+            "La tarjeta ya no tiene campos pendientes por completar.",
+          );
+          return;
+        }
+
+        setForm(mapTarjetaToForm(tarjeta, user));
+        setErrors({});
+      } catch (error) {
+        if (!isMounted) {
+          return;
+        }
+
+        setSubmitError(
+          error instanceof Error
+            ? error.message
+            : "No se pudo cargar la tarjeta para completar.",
+        );
+      } finally {
+        if (isMounted) {
+          setIsLoadingTarjeta(false);
+        }
+      }
+    }
+
+    loadTarjetaForEdit();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isEditMode, tarjetaId, user]);
+
 
   function clearFieldError(field) {
     setErrors((currentErrors) => {
@@ -701,6 +902,10 @@ export function NuevaTarjetaPage() {
     setSubmitError("");
     setSubmitSuccess("");
 
+    if (isEditMode && isCompletionBlocked) {
+      return;
+    }
+
     if (!validateForm()) {
       return;
     }
@@ -708,35 +913,56 @@ export function NuevaTarjetaPage() {
     setIsSubmitting(true);
 
     try {
-      const createdTarjeta = await createTarjeta(buildPayload(form, user));
-      setSubmitSuccess(
-        `Tarjeta ${createdTarjeta.nomenclatura} guardada correctamente.`,
-      );
-      geocodingRequestIdRef.current += 1;
-      setForm(createInitialForm(user));
-      setErrors({});
-      setIsResolvingLocation(false);
-      setLocationError("");
+      if (isEditMode && tarjetaId) {
+        const updatedTarjeta = await updateTarjeta(
+          tarjetaId,
+          buildPayload(form, user),
+        );
+        setSubmitSuccess(
+          `Tarjeta ${updatedTarjeta.nomenclatura} actualizada correctamente.`,
+        );
+        navigate(tarjetasFlowReturnPath);
+      } else {
+        const createdTarjeta = await createTarjeta(buildPayload(form, user));
+        setSubmitSuccess(
+          `Tarjeta ${createdTarjeta.nomenclatura} guardada correctamente.`,
+        );
+        geocodingRequestIdRef.current += 1;
+        setForm(createInitialForm(user));
+        setErrors({});
+        setIsResolvingLocation(false);
+        setLocationError("");
+      }
     } catch (error) {
       setSubmitError(
         error instanceof Error
           ? error.message
-          : "No se pudo guardar la tarjeta informativa.",
+          : isEditMode
+            ? "No se pudo actualizar la tarjeta informativa."
+            : "No se pudo guardar la tarjeta informativa.",
       );
     } finally {
       setIsSubmitting(false);
     }
   }
 
+
   return (
     <div className="tarjeta-form-page">
       <section className="hero-card">
         <div>
-          <p className="hero-card__eyebrow">Captura operativa</p>
-          <h2 className="hero-card__title">Registro de tarjeta informativa</h2>
+          <p className="hero-card__eyebrow">
+            {isEditMode ? "Completar tarjeta" : "Captura operativa"}
+          </p>
+          <h2 className="hero-card__title">
+            {isEditMode
+              ? "Completar tarjeta informativa"
+              : "Registro de tarjeta informativa"}
+          </h2>
           <p className="hero-card__description">
-            Captura una tarjeta completa en una sola pagina y envia el payload
-            exacto que espera el backend.
+            {isEditMode
+              ? "Actualiza la tarjeta pendiente y guarda los datos faltantes en el flujo operativo real."
+              : "Captura una tarjeta completa en una sola pagina y envia el payload exacto que espera el backend."}
           </p>
         </div>
 
@@ -761,7 +987,38 @@ export function NuevaTarjetaPage() {
         </p>
       ) : null}
 
-      <form className="tarjeta-form" onSubmit={handleSubmit}>
+      {isLoadingTarjeta ? (
+        <p className="page-feedback loading">Cargando tarjeta para completar...</p>
+      ) : null}
+
+      {isEditMode && isCompletionBlocked ? (
+        <section className="card form-card">
+          <div className="section-header">
+            <div>
+              <h3>Completar no disponible</h3>
+              <p>
+                La tarjeta ya no tiene campos pendientes por completar.
+              </p>
+            </div>
+          </div>
+
+          <div className="form-actions">
+            <button
+              className="btn btn--secondary"
+              onClick={() => navigate("/mis-tarjetas")}
+              type="button"
+            >
+              Volver a mis tarjetas
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      <form
+        className="tarjeta-form"
+        onSubmit={handleSubmit}
+        style={isEditMode && isCompletionBlocked ? { display: "none" } : undefined}
+      >
         <section className="card form-card">
           <div className="section-header">
             <div>
@@ -818,7 +1075,7 @@ export function NuevaTarjetaPage() {
             </label>
 
             <label className="form-group">
-              <span className="form-label">Hora de termino</span>
+              <span className="form-label">Hora de término</span>
               <input
                 className="form-input"
                 name="horaTermino"
@@ -839,7 +1096,7 @@ export function NuevaTarjetaPage() {
                 value={buildAutomaticIdentifierExample()}
               />
               <span className="form-help">
-                Se asigna automaticamente al guardar con formato consecutivo/anio.
+                Se asigna automáticamente al guardar con formato consecutivo/año.
               </span>
             </label>
 
@@ -1150,12 +1407,19 @@ export function NuevaTarjetaPage() {
             </label>
             <label className="form-group">
               <span className="form-label">Turno</span>
-              <input
+              <select
                 className="form-input"
                 name="turno"
                 onChange={handleFieldChange}
                 value={form.turno}
-              />
+              >
+                <option value="">Selecciona un turno</option>
+                {TURNO_OPTIONS.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="form-group">
               <span className="form-label">Unidad</span>
@@ -1723,17 +1987,23 @@ export function NuevaTarjetaPage() {
             </button>
             <button
               className="btn btn--primary"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isLoadingTarjeta}
               type="submit"
             >
-              {isSubmitting ? "Guardando..." : "Guardar tarjeta"}
+              {isSubmitting
+                ? isEditMode
+                  ? "Actualizando..."
+                  : "Guardando..."
+                : isEditMode
+                  ? "Guardar cambios"
+                  : "Guardar tarjeta"}
             </button>
             <button
               className="btn btn--secondary"
-              onClick={() => navigate("/novedades")}
+              onClick={() => navigate(tarjetasFlowReturnPath)}
               type="button"
             >
-              Volver a novedades
+              Volver a mis tarjetas
             </button>
           </div>
         </section>

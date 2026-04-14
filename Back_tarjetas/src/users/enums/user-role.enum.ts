@@ -1,7 +1,6 @@
-
 export enum UserRole {
   OFICIAL = 'oficial',
-  CONSULTA = 'consulta',
-  SUPERVISION= 'supervision',
-  DIRECTOR='director',
+  SUP_PERITOS = 'sup_peritos',
+  SUPERVISION = 'supervision',
+  DIRECTOR_GENERAL = 'director_general',
 }

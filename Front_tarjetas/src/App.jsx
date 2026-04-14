@@ -1,8 +1,10 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import {
-  EXECUTIVE_DASHBOARD_ROLES,
-  TARJETAS_VIEW_ROLES,
-  USER_ROLES,
+  KPIS_ROLES,
+  MIS_TARJETAS_ROLES,
+  NUEVA_TARJETA_ROLES,
+  REPORTES_ROLES,
+  TARJETAS_INFORMATIVAS_ROLES,
   resolveHomePath,
 } from './auth/auth.constants';
 import { useAuth } from './auth/AuthContext';
@@ -14,6 +16,7 @@ import { LoginPage } from './pages/LoginPage';
 import { NoAccessPage } from './pages/NoAccessPage';
 import { NovedadesPage } from './pages/NovedadesPage';
 import { NuevaTarjetaPage } from './pages/NuevaTarjetaPage';
+import { ReportesPage } from './pages/ReportesPage';
 import { TarjetaDetailPage } from './pages/TarjetaDetailPage';
 
 function RoleHomeRedirect() {
@@ -39,22 +42,44 @@ export default function App() {
           <Route path="/sin-acceso" element={<NoAccessPage />} />
 
           <Route
-            element={<ProtectedRoute allowedRoles={TARJETAS_VIEW_ROLES} />}
+            element={<ProtectedRoute allowedRoles={MIS_TARJETAS_ROLES} />}
           >
-            <Route path="/novedades" element={<NovedadesPage />} />
-            <Route path="/tarjetas/:tarjetaId" element={<TarjetaDetailPage />} />
+            <Route path="/mis-tarjetas" element={<NovedadesPage />} />
+          </Route>
+
+          <Route
+            element={<ProtectedRoute allowedRoles={TARJETAS_INFORMATIVAS_ROLES} />}
+          >
+            <Route
+              path="/tarjetas-informativas"
+              element={<NovedadesPage />}
+            />
           </Route>
 
           <Route
             element={
-              <ProtectedRoute allowedRoles={EXECUTIVE_DASHBOARD_ROLES} />
+              <ProtectedRoute
+                allowedRoles={[...MIS_TARJETAS_ROLES, ...TARJETAS_INFORMATIVAS_ROLES]}
+              />
             }
           >
-            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/tarjetas/:tarjetaId" element={<TarjetaDetailPage />} />
           </Route>
 
-          <Route element={<ProtectedRoute allowedRoles={[USER_ROLES.OFICIAL]} />}>
+          <Route element={<ProtectedRoute allowedRoles={NUEVA_TARJETA_ROLES} />}>
             <Route path="/nueva-tarjeta" element={<NuevaTarjetaPage />} />
+            <Route
+              path="/tarjetas/:tarjetaId/completar"
+              element={<NuevaTarjetaPage />}
+            />
+          </Route>
+
+          <Route element={<ProtectedRoute allowedRoles={REPORTES_ROLES} />}>
+            <Route path="/reportes" element={<ReportesPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute allowedRoles={KPIS_ROLES} />}>
+            <Route path="/kpis" element={<DashboardPage />} />
           </Route>
         </Route>
       </Route>

@@ -6,10 +6,13 @@ import {
   DeleteDateColumn,
   Entity,
   Index,
+  JoinColumn,
+  ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { User } from '../../users/entities/user.entity';
 import { TarjetaVehiculo } from './tarjeta-vehiculo.entity';
 
 @Entity({ name: 'tarjetas_informativas' })
@@ -177,9 +180,16 @@ export class TarjetaInformativa {
   })
   deletedAt: Date | null;
 
+  @Column({ name: 'owner_user_id', type: 'uuid' })
+  ownerUserId: string;
+
   @OneToMany(
     () => TarjetaVehiculo,
     (tarjetaVehiculo) => tarjetaVehiculo.tarjeta,
   )
   vehiculos: TarjetaVehiculo[];
+
+  @ManyToOne(() => User, { nullable: false })
+  @JoinColumn({ name: 'owner_user_id' })
+  ownerUser: User;
 }

@@ -34,3 +34,38 @@ export function reverseGeocodeTarjetaLocation(lat, lng, { signal } = {}) {
 export function fetchTarjetaById(tarjetaId) {
   return apiRequest(`/tarjetas/${tarjetaId}`);
 }
+
+export function updateTarjeta(tarjetaId, tarjetaData) {
+  return apiRequest(`/tarjetas/${tarjetaId}`, {
+    method: 'PATCH',
+    body: tarjetaData,
+  });
+}
+
+export function fetchTarjetasKpiSummary(filters = {}) {
+  const queryParams = new URLSearchParams();
+
+  if (filters.fechaDesde?.trim()) {
+    queryParams.set('fechaDesde', filters.fechaDesde.trim());
+  }
+
+  if (filters.fechaHasta?.trim()) {
+    queryParams.set('fechaHasta', filters.fechaHasta.trim());
+  }
+
+  if (filters.sector?.trim()) {
+    queryParams.set('sector', filters.sector.trim());
+  }
+
+  if (filters.tipoAccidente?.trim()) {
+    queryParams.set('tipoAccidente', filters.tipoAccidente.trim());
+  }
+
+  const queryString = queryParams.toString();
+  const endpoint = queryString
+    ? `/tarjetas/kpis/summary?${queryString}`
+    : '/tarjetas/kpis/summary';
+
+  return apiRequest(endpoint);
+}
+

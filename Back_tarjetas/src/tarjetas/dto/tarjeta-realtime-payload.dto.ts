@@ -55,6 +55,7 @@ export class TarjetaRealtimePayloadDto {
   observaciones: string | null;
   turno: string | null;
   unidad: string | null;
+  ownerUserId: string;
   createdAt: Date;
   updatedAt: Date;
   vehiculos: TarjetaRealtimeVehiculoPayloadDto[];
@@ -81,6 +82,7 @@ export function mapTarjetaToRealtimePayload(
     elaboraGrado: tarjeta.elaboraGrado,
     elaboraNombre: tarjeta.elaboraNombre,
     elaboraAdscripcion: tarjeta.elaboraAdscripcion,
+    ownerUserId: tarjeta.ownerUserId,
     createdAt: tarjeta.createdAt,
     updatedAt: tarjeta.updatedAt,
     vehiculos: tarjeta.vehiculos.map((vehiculo) => ({

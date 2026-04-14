@@ -1,5 +1,3 @@
-// This helper keeps HTTP and Socket.IO CORS aligned so both transports read the
-// same environment setting and later blocks only have one place to adjust it.
 import { ConfigService } from '@nestjs/config';
 import { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
 

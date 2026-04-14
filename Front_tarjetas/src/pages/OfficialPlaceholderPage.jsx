@@ -3,19 +3,19 @@ export function OfficialPlaceholderPage() {
     <section className="card empty-state">
       <div className="section-header">
         <div>
-          <h2>Espacio reservado para operacion</h2>
+          <h2>Modulo en preparacion</h2>
           <p>
-            Esta ruta existe solo para validar navegacion y acceso por rol en el
-            Bloque 5.
+            Esta ruta existe para validar navegacion y acceso por rol en el
+            Bloque D.
           </p>
         </div>
 
-        <span className="role-badge">Solo OFICIAL</span>
+        <span className="role-badge">Sup_Peritos / Supervision</span>
       </div>
 
       <p className="empty-state__copy">
-        La captura de tarjetas y formularios queda fuera de este bloque y se
-        implementara despues.
+        La logica funcional interna del modulo se implementara en bloques
+        posteriores.
       </p>
     </section>
   );

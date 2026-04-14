@@ -2,10 +2,14 @@ import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import {
-  EXECUTIVE_DASHBOARD_ROLES,
-  TARJETAS_VIEW_ROLES,
-  USER_ROLES,
+  KPIS_ROLES,
+  MIS_TARJETAS_ROLES,
+  NUEVA_TARJETA_ROLES,
+  REPORTES_ROLES,
+  TARJETAS_INFORMATIVAS_ROLES,
+  resolveTarjetasViewMetaByPathname,
 } from '../auth/auth.constants';
+
 import { Header } from '../components/Header';
 import { Sidebar } from '../components/Sidebar';
 
@@ -13,34 +17,47 @@ const DESKTOP_MEDIA_QUERY = '(min-width: 1025px)';
 
 const navigationConfig = [
   {
-    title: 'General',
-    items: [
-      {
-        badge: 'Live',
-        label: 'Novedades',
-        roles: TARJETAS_VIEW_ROLES,
-        to: '/novedades',
-      },
-      {
-        badge: 'Exec',
-        label: 'Dashboard',
-        roles: EXECUTIVE_DASHBOARD_ROLES,
-        to: '/dashboard',
-      },
-    ],
-  },
-  {
-    title: 'Operacion',
+    title: 'Operación',
     items: [
       {
         badge: 'Nueva',
         label: 'Nueva tarjeta',
-        roles: [USER_ROLES.OFICIAL],
+        roles: NUEVA_TARJETA_ROLES,
         to: '/nueva-tarjeta',
+      },
+      {
+        badge: 'Mis',
+        label: 'Mis tarjetas',
+        roles: MIS_TARJETAS_ROLES,
+        to: '/mis-tarjetas',
+      },
+      {
+        badge: 'Global',
+        label: 'Tarjetas informativas',
+        roles: TARJETAS_INFORMATIVAS_ROLES,
+        to: '/tarjetas-informativas',
+      },
+    ],
+  },
+  {
+    title: 'Analítica',
+    items: [
+      {
+        badge: 'REP',
+        label: 'Reportes',
+        roles: REPORTES_ROLES,
+        to: '/reportes',
+      },
+      {
+        badge: 'KPI',
+        label: 'KPIs',
+        roles: KPIS_ROLES,
+        to: '/kpis',
       },
     ],
   },
 ];
+
 
 const routeMeta = {
   '/nueva-tarjeta': {
@@ -49,18 +66,31 @@ const routeMeta = {
     focusValue: 'Crear',
     title: 'Nueva tarjeta informativa',
   },
-  '/dashboard': {
-    eyebrow: 'Comando y direccion',
+  '/mis-tarjetas': {
+    eyebrow: 'Operación',
     focusLabel: 'Vista',
-    focusValue: 'Ejecutiva',
-    title: 'Dashboard ejecutivo',
+    focusValue: 'Propias',
+    title: 'Mis tarjetas',
   },
-  '/novedades': {
+  '/tarjetas-informativas': {
     eyebrow: 'Consulta operativa',
     focusLabel: 'Vista',
-    focusValue: 'Tiempo real',
-    title: 'Novedades',
+    focusValue: 'Global',
+    title: 'Tarjetas informativas',
   },
+  '/reportes': {
+    eyebrow: 'Analítica',
+    focusLabel: 'Vista',
+    focusValue: 'Reportes',
+    title: 'Reportes',
+  },
+  '/kpis': {
+    eyebrow: 'Comando y dirección',
+    focusLabel: 'Vista',
+    focusValue: 'KPIs',
+    title: 'KPIs',
+  },
+
   '/sin-acceso': {
     eyebrow: 'Control de acceso',
     focusLabel: 'Estado',
@@ -74,6 +104,7 @@ const routeMeta = {
     title: 'Detalle de tarjeta informativa',
   },
 };
+
 
 function buildInitials(fullName) {
   if (!fullName) {
@@ -124,12 +155,27 @@ function formatRoleLabel(role) {
 }
 
 function resolveRouteMeta(pathname) {
+  const tarjetasViewMeta = resolveTarjetasViewMetaByPathname(pathname);
+
+  if (tarjetasViewMeta) {
+    const routeMetaKey = pathname.startsWith('/tarjetas/')
+      ? '/tarjetas/:tarjetaId'
+      : pathname;
+
+    return {
+      ...routeMeta[routeMetaKey],
+      title: tarjetasViewMeta.title,
+    };
+  }
+
   if (pathname.startsWith('/tarjetas/')) {
     return routeMeta['/tarjetas/:tarjetaId'];
   }
 
-  return routeMeta[pathname] ?? routeMeta['/dashboard'];
+  return routeMeta[pathname] ?? routeMeta['/kpis'];
 }
+
+
 
 export function PrivateLayout() {
   const [isDesktopViewport, setIsDesktopViewport] = useState(() =>

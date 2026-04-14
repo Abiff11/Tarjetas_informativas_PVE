@@ -29,7 +29,7 @@ export const MAPEO_NOVEDADES_CONFIG = {
 export function mapTarjetaToNovedadesRow(tarjeta) {
   if (!tarjeta) return null;
 
-  const vehiculos = tarjeta.vehiculos || [];
+  const vehiculos = (tarjeta.vehiculos || []).slice(0, 3);
   const sumaDanos = vehiculos.reduce((total, v) => {
     if (v.estimadoDanos !== null && v.estimadoDanos !== undefined && v.estimadoDanos !== "") {
       const parsed = Number(v.estimadoDanos);

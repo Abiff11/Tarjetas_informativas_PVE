@@ -152,28 +152,29 @@ function buildSeedUsers(): SeedUserInput[] {
     },
     {
       grado: getOptionalEnvVar(
-        'SEED_CONSULTA_1_GRADO',
+        'SEED_SUP_PERITOS_1_GRADO',
         OAXACA_POLICE_RANKS.ESCALA_BASICA[0],
       ),
-      nombre: getOptionalEnvVar('SEED_CONSULTA_1_NOMBRE', 'Mariana Fernanda'),
+      nombre: getOptionalEnvVar('SEED_SUP_PERITOS_1_NOMBRE', 'Mariana Fernanda'),
       apellidoPaterno: getOptionalEnvVar(
-        'SEED_CONSULTA_1_APELLIDO_PATERNO',
+        'SEED_SUP_PERITOS_1_APELLIDO_PATERNO',
         'Ruiz',
       ),
       apellidoMaterno: getOptionalEnvVar(
-        'SEED_CONSULTA_1_APELLIDO_MATERNO',
+        'SEED_SUP_PERITOS_1_APELLIDO_MATERNO',
         'Lopez',
       ),
       username: getOptionalEnvVar(
-        'SEED_CONSULTA_1_USERNAME',
-        'consulta.mariana.ruiz',
+        'SEED_SUP_PERITOS_1_USERNAME',
+        'sup_peritos.mariana.ruiz',
       ),
       password: getRequiredEnvVar(
-        'SEED_CONSULTA_1_PASSWORD',
-        'SEED_CONSULTA_PASSWORD',
+        'SEED_SUP_PERITOS_1_PASSWORD',
+        'SEED_SUP_PERITOS_PASSWORD',
         'SEED_DEFAULT_PASSWORD',
       ),
-      rol: UserRole.CONSULTA,
+      rol: UserRole.SUP_PERITOS,
+
     },
     {
       grado: getOptionalEnvVar(
@@ -201,27 +202,28 @@ function buildSeedUsers(): SeedUserInput[] {
     },
     {
       grado: getOptionalEnvVar(
-        'SEED_DIRECTOR_GRADO',
+        'SEED_DIRECTOR_GENERAL_GRADO',
         OAXACA_POLICE_RANKS.COMISARIOS[2],
       ),
-      nombre: getOptionalEnvVar('SEED_DIRECTOR_NOMBRE', 'Alejandro Martin'),
+      nombre: getOptionalEnvVar('SEED_DIRECTOR_GENERAL_NOMBRE', 'Alejandro Martin'),
       apellidoPaterno: getOptionalEnvVar(
-        'SEED_DIRECTOR_APELLIDO_PATERNO',
+        'SEED_DIRECTOR_GENERAL_APELLIDO_PATERNO',
         'Ponce',
       ),
       apellidoMaterno: getOptionalEnvVar(
-        'SEED_DIRECTOR_APELLIDO_MATERNO',
+        'SEED_DIRECTOR_GENERAL_APELLIDO_MATERNO',
         'Valdes',
       ),
       username: getOptionalEnvVar(
-        'SEED_DIRECTOR_USERNAME',
-        'director.alejandro.ponce',
+        'SEED_DIRECTOR_GENERAL_USERNAME',
+        'director_general.alejandro.ponce',
       ),
       password: getRequiredEnvVar(
-        'SEED_DIRECTOR_PASSWORD',
+        'SEED_DIRECTOR_GENERAL_PASSWORD',
         'SEED_DEFAULT_PASSWORD',
       ),
-      rol: UserRole.DIRECTOR,
+      rol: UserRole.DIRECTOR_GENERAL,
+
     },
   ];
 }

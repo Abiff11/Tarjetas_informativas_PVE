@@ -87,7 +87,12 @@ export class AuthController {
     description: 'El usuario autenticado no tiene un rol permitido para esta ruta.',
   })
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.OFICIAL, UserRole.CONSULTA)
+  @Roles(
+    UserRole.OFICIAL,
+    UserRole.SUP_PERITOS,
+    UserRole.SUPERVISION,
+    UserRole.DIRECTOR_GENERAL,
+  )
   getMe(
     @Req() request: AuthenticatedHttpRequest,
   ): Promise<AuthenticatedUserResponse> {
