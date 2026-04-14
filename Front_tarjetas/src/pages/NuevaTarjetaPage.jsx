@@ -1,7 +1,11 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
-import { createTarjeta } from "../tarjetas/tarjetas.api";
+import { EventLocationPicker } from "../components/EventLocationPicker";
+import {
+  createTarjeta,
+  reverseGeocodeTarjetaLocation,
+} from "../tarjetas/tarjetas.api";
 
 const PRIMER_RESPONDIENTE_MODE = Object.freeze({
   SELF: "yo",
@@ -13,10 +17,34 @@ const REQUIRED_LABELS = {
   fecha: "Fecha",
   horaInicio: "Hora de inicio",
   lugar: "Lugar",
-  nomenclatura: "Nomenclatura",
   primerRespondiente: "Primer respondiente",
   sector: "Sector",
 };
+
+const SECTOR_OPTIONS = [
+  "Plaza",
+  "Foraneos valle sur",
+  "Foraneos valle norte",
+  "Foraneos istmo norte",
+  "Foraneos istmo sur",
+  "Foraneos canada",
+  "Foraneos cuenca",
+  "Foraneos costa oriente",
+  "Foraneos costa poniente",
+  "Foraneos mixteca",
+];
+
+function buildAuthenticatedUserFullName(user) {
+  const authenticatedUserFullName = [
+    user?.nombre?.trim(),
+    user?.apellidoPaterno?.trim(),
+    user?.apellidoMaterno?.trim(),
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return authenticatedUserFullName || user?.nombreCompleto || "";
+}
 
 function createEmptyVehiculo(numeroVehiculo) {
   return {
@@ -46,22 +74,33 @@ function createEmptyVehiculo(numeroVehiculo) {
 }
 
 function createInitialForm(user) {
+  const authenticatedUserFullName = buildAuthenticatedUserFullName(user);
+
   return {
     sector: "",
     fecha: "",
     horaInicio: "",
     horaTermino: "",
-    nomenclatura: "",
     lugar: "",
+    latitud: null,
+    longitud: null,
+    direccionCompleta: "",
+    calle: "",
+    numeroExterior: "",
+    colonia: "",
+    municipio: "",
+    estado: "",
+    codigoPostal: "",
+    referencias: "",
     primerRespondienteMode: PRIMER_RESPONDIENTE_MODE.SELF,
-    primerRespondienteGrado: "",
-    primerRespondiente: user?.nombreCompleto ?? "",
+    primerRespondienteGrado: user?.grado ?? "",
+    primerRespondiente: authenticatedUserFullName,
     primerRespondienteAcompanantesCantidad: "",
     primerRespondienteUnidad: "",
     resultados: "",
     elaboraMode: PRIMER_RESPONDIENTE_MODE.SELF,
-    elaboraGrado: "",
-    elaboraNombre: user?.nombreCompleto ?? "",
+    elaboraGrado: user?.grado ?? "",
+    elaboraNombre: authenticatedUserFullName,
     elaboraAdscripcion: "",
     tipoAccidente: "",
     magnitudAccidente: "",
@@ -76,6 +115,10 @@ function createInitialForm(user) {
     unidad: "",
     vehiculos: [createEmptyVehiculo(1)],
   };
+}
+
+function buildAutomaticIdentifierExample() {
+  return `001/${new Date().getFullYear()}`;
 }
 
 function normalizeRequiredText(value) {
@@ -94,6 +137,18 @@ function normalizeOptionalInteger(value) {
 
   const parsedValue = Number(value);
   return Number.isInteger(parsedValue) ? parsedValue : undefined;
+}
+
+function normalizeOptionalCoordinate(value) {
+  if (value === "" || value === null || value === undefined) {
+    return undefined;
+  }
+
+  const parsedValue = Number(value);
+
+  return Number.isFinite(parsedValue)
+    ? Number(parsedValue.toFixed(7))
+    : undefined;
 }
 
 function normalizeTimeForApi(value) {
@@ -256,6 +311,8 @@ function buildVehiculoPayload(vehiculo, index) {
 }
 
 function buildPayload(form, user) {
+  const authenticatedUserFullName = buildAuthenticatedUserFullName(user);
+
   const payload = {
     sector: normalizeRequiredText(form.sector),
     fecha: form.fecha,
@@ -263,8 +320,17 @@ function buildPayload(form, user) {
     horaTermino: form.horaTermino
       ? normalizeTimeForApi(form.horaTermino)
       : undefined,
-    nomenclatura: normalizeRequiredText(form.nomenclatura),
     lugar: normalizeRequiredText(form.lugar),
+    latitud: normalizeOptionalCoordinate(form.latitud),
+    longitud: normalizeOptionalCoordinate(form.longitud),
+    direccionCompleta: normalizeOptionalText(form.direccionCompleta),
+    calle: normalizeOptionalText(form.calle),
+    numeroExterior: normalizeOptionalText(form.numeroExterior),
+    colonia: normalizeOptionalText(form.colonia),
+    municipio: normalizeOptionalText(form.municipio),
+    estado: normalizeOptionalText(form.estado),
+    codigoPostal: normalizeOptionalText(form.codigoPostal),
+    referencias: normalizeOptionalText(form.referencias),
     resultados: normalizeOptionalText(form.resultados),
     elaboraGrado: normalizeOptionalText(form.elaboraGrado),
     elaboraNombre: normalizeRequiredText(form.elaboraNombre),
@@ -288,7 +354,8 @@ function buildPayload(form, user) {
   if (form.primerRespondienteMode === PRIMER_RESPONDIENTE_MODE.SELF) {
     return omitUndefinedValues({
       ...payload,
-      primerRespondiente: user?.nombreCompleto ?? "",
+      primerRespondienteGrado: user?.grado?.trim() || undefined,
+      primerRespondiente: authenticatedUserFullName,
     });
   }
 
@@ -317,19 +384,32 @@ export function NuevaTarjetaPage() {
   const [form, setForm] = useState(() => createInitialForm(user));
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResolvingLocation, setIsResolvingLocation] = useState(false);
+  const [locationError, setLocationError] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [submitSuccess, setSubmitSuccess] = useState("");
+  const geocodingRequestIdRef = useRef(0);
 
   useEffect(() => {
+    const authenticatedUserFullName = buildAuthenticatedUserFullName(user);
+
     setForm((currentForm) => ({
       ...currentForm,
+      primerRespondienteGrado:
+        currentForm.primerRespondienteMode === PRIMER_RESPONDIENTE_MODE.SELF
+          ? (user?.grado ?? "")
+          : currentForm.primerRespondienteGrado,
       primerRespondiente:
         currentForm.primerRespondienteMode === PRIMER_RESPONDIENTE_MODE.SELF
-          ? (user?.nombreCompleto ?? "")
+          ? authenticatedUserFullName
           : currentForm.primerRespondiente,
+      elaboraGrado:
+        currentForm.elaboraMode === PRIMER_RESPONDIENTE_MODE.SELF
+          ? (user?.grado ?? "")
+          : currentForm.elaboraGrado,
       elaboraNombre:
         currentForm.elaboraMode === PRIMER_RESPONDIENTE_MODE.SELF
-          ? (user?.nombreCompleto ?? "")
+          ? authenticatedUserFullName
           : currentForm.elaboraNombre,
     }));
   }, [user]);
@@ -356,17 +436,102 @@ export function NuevaTarjetaPage() {
     clearFieldError(name);
   }
 
+  async function handleLocationSelect({ latitud, longitud }) {
+    const requestId = geocodingRequestIdRef.current + 1;
+    geocodingRequestIdRef.current = requestId;
+
+    setLocationError("");
+    setIsResolvingLocation(true);
+    setForm((currentForm) => ({
+      ...currentForm,
+      latitud,
+      longitud,
+    }));
+
+    try {
+      const resolvedLocation = await reverseGeocodeTarjetaLocation(
+        latitud,
+        longitud,
+      );
+
+      if (geocodingRequestIdRef.current !== requestId) {
+        return;
+      }
+
+      setForm((currentForm) => {
+        const currentLugar = normalizeOptionalText(currentForm.lugar);
+        const currentResolvedAddress = normalizeOptionalText(
+          currentForm.direccionCompleta,
+        );
+        const nextResolvedAddress =
+          normalizeOptionalText(resolvedLocation.direccionCompleta) || "";
+        const shouldReplaceLugar =
+          !currentLugar || currentLugar === currentResolvedAddress;
+
+        return {
+          ...currentForm,
+          latitud: resolvedLocation.latitud,
+          longitud: resolvedLocation.longitud,
+          direccionCompleta: resolvedLocation.direccionCompleta ?? "",
+          calle: resolvedLocation.calle ?? "",
+          numeroExterior: resolvedLocation.numeroExterior ?? "",
+          colonia: resolvedLocation.colonia ?? "",
+          municipio: resolvedLocation.municipio ?? "",
+          estado: resolvedLocation.estado ?? "",
+          codigoPostal: resolvedLocation.codigoPostal ?? "",
+          lugar: shouldReplaceLugar ? nextResolvedAddress : currentForm.lugar,
+        };
+      });
+      clearFieldError("lugar");
+    } catch (error) {
+      if (geocodingRequestIdRef.current !== requestId) {
+        return;
+      }
+
+      setLocationError(
+        error instanceof Error
+          ? error.message
+          : "No se pudo resolver la direccion de la ubicacion seleccionada.",
+      );
+    } finally {
+      if (geocodingRequestIdRef.current === requestId) {
+        setIsResolvingLocation(false);
+      }
+    }
+  }
+
+  function handleClearLocation() {
+    geocodingRequestIdRef.current += 1;
+    setIsResolvingLocation(false);
+    setLocationError("");
+    setForm((currentForm) => ({
+      ...currentForm,
+      latitud: null,
+      longitud: null,
+      direccionCompleta: "",
+      calle: "",
+      numeroExterior: "",
+      colonia: "",
+      municipio: "",
+      estado: "",
+      codigoPostal: "",
+      referencias: currentForm.referencias,
+    }));
+  }
+
   function handlePrimerRespondienteModeChange(mode) {
+    const authenticatedUserFullName = buildAuthenticatedUserFullName(user);
+
     setForm((currentForm) => ({
       ...currentForm,
       primerRespondienteMode: mode,
       primerRespondienteGrado:
         mode === PRIMER_RESPONDIENTE_MODE.SELF
-          ? ""
+          ? (user?.grado ?? "")
           : currentForm.primerRespondienteGrado,
       primerRespondiente:
         mode === PRIMER_RESPONDIENTE_MODE.SELF
-          ? (user?.nombreCompleto ?? "")
+          ? authenticatedUserFullName
           : "",
       primerRespondienteAcompanantesCantidad:
         mode === PRIMER_RESPONDIENTE_MODE.SELF
@@ -381,14 +546,18 @@ export function NuevaTarjetaPage() {
   }
 
   function handleElaboraModeChange(mode) {
+    const authenticatedUserFullName = buildAuthenticatedUserFullName(user);
+
     setForm((currentForm) => ({
       ...currentForm,
       elaboraMode: mode,
       elaboraGrado:
-        mode === PRIMER_RESPONDIENTE_MODE.SELF ? "" : currentForm.elaboraGrado,
+        mode === PRIMER_RESPONDIENTE_MODE.SELF
+          ? (user?.grado ?? "")
+          : currentForm.elaboraGrado,
       elaboraNombre:
         mode === PRIMER_RESPONDIENTE_MODE.SELF
-          ? (user?.nombreCompleto ?? "")
+          ? authenticatedUserFullName
           : "",
       elaboraAdscripcion:
         mode === PRIMER_RESPONDIENTE_MODE.SELF
@@ -441,8 +610,11 @@ export function NuevaTarjetaPage() {
   }
 
   function handleReset() {
+    geocodingRequestIdRef.current += 1;
     setForm(createInitialForm(user));
     setErrors({});
+    setIsResolvingLocation(false);
+    setLocationError("");
     setSubmitError("");
     setSubmitSuccess("");
   }
@@ -454,7 +626,6 @@ export function NuevaTarjetaPage() {
       "sector",
       "fecha",
       "horaInicio",
-      "nomenclatura",
       "lugar",
       "elaboraNombre",
       "primerRespondiente",
@@ -485,11 +656,16 @@ export function NuevaTarjetaPage() {
         "La cantidad de acompanantes debe ser un entero.";
     }
 
-    ["personasInvolucradas", "muertos", "heridos", "ilesos"].forEach((field) => {
-      if (form[field] !== "" && normalizeOptionalInteger(form[field]) === undefined) {
-        nextErrors[field] = "Debe ser un entero válido.";
-      }
-    });
+    ["personasInvolucradas", "muertos", "heridos", "ilesos"].forEach(
+      (field) => {
+        if (
+          form[field] !== "" &&
+          normalizeOptionalInteger(form[field]) === undefined
+        ) {
+          nextErrors[field] = "Debe ser un entero valido.";
+        }
+      },
+    );
 
     if (form.vehiculos.length === 0) {
       nextErrors.vehiculos = "Debe existir al menos un vehiculo.";
@@ -532,10 +708,15 @@ export function NuevaTarjetaPage() {
     setIsSubmitting(true);
 
     try {
-      await createTarjeta(buildPayload(form, user));
-      setSubmitSuccess("Tarjeta guardada correctamente.");
+      const createdTarjeta = await createTarjeta(buildPayload(form, user));
+      setSubmitSuccess(
+        `Tarjeta ${createdTarjeta.nomenclatura} guardada correctamente.`,
+      );
+      geocodingRequestIdRef.current += 1;
       setForm(createInitialForm(user));
       setErrors({});
+      setIsResolvingLocation(false);
+      setLocationError("");
     } catch (error) {
       setSubmitError(
         error instanceof Error
@@ -595,12 +776,19 @@ export function NuevaTarjetaPage() {
           <div className="form-grid form-grid--two">
             <label className="form-group">
               <span className="form-label">Sector *</span>
-              <input
+              <select
                 className="form-input"
                 name="sector"
                 onChange={handleFieldChange}
                 value={form.sector}
-              />
+              >
+                <option value="">Selecciona un sector</option>
+                {SECTOR_OPTIONS.map((sector) => (
+                  <option key={sector} value={sector}>
+                    {sector}
+                  </option>
+                ))}
+              </select>
               <FieldError message={errors.sector} />
             </label>
 
@@ -622,12 +810,10 @@ export function NuevaTarjetaPage() {
                 className="form-input"
                 name="horaInicio"
                 onChange={handleFieldChange}
-                placeholder="Ej. 8:30 AM o 20:30"
+                type="time"
                 value={form.horaInicio}
+                step="60"
               />
-              <span className="form-help">
-                Acepta formato de 12 o 24 horas.
-              </span>
               <FieldError message={errors.horaInicio} />
             </label>
 
@@ -637,24 +823,24 @@ export function NuevaTarjetaPage() {
                 className="form-input"
                 name="horaTermino"
                 onChange={handleFieldChange}
-                placeholder="Ej. 10:45 AM o 22:45"
+                type="time"
                 value={form.horaTermino}
+                step="60"
               />
-              <span className="form-help">
-                Dejalo vacio si sigue pendiente.
-              </span>
               <FieldError message={errors.horaTermino} />
             </label>
 
             <label className="form-group">
-              <span className="form-label">Nomenclatura *</span>
+              <span className="form-label">Tarjeta informativa</span>
               <input
                 className="form-input"
-                name="nomenclatura"
-                onChange={handleFieldChange}
-                value={form.nomenclatura}
+                disabled
+                readOnly
+                value={buildAutomaticIdentifierExample()}
               />
-              <FieldError message={errors.nomenclatura} />
+              <span className="form-help">
+                Se asigna automaticamente al guardar con formato consecutivo/anio.
+              </span>
             </label>
 
             <label className="form-group">
@@ -665,8 +851,160 @@ export function NuevaTarjetaPage() {
                 onChange={handleFieldChange}
                 value={form.lugar}
               />
+              <span className="form-help">
+                Este campo sigue siendo editable aunque la direccion venga del
+                mapa.
+              </span>
               <FieldError message={errors.lugar} />
             </label>
+          </div>
+        </section>
+
+        <section className="card form-card">
+          <div className="section-header">
+            <div>
+              <h3>Ubicacion del evento</h3>
+              <p>
+                Selecciona el punto en el mapa para autocompletar la direccion
+                y conservar coordenadas del evento.
+              </p>
+            </div>
+
+            <button
+              className="btn btn--secondary"
+              onClick={handleClearLocation}
+              type="button"
+            >
+              Limpiar ubicacion
+            </button>
+          </div>
+
+          <div className="location-picker-card">
+            <EventLocationPicker
+              latitud={form.latitud}
+              longitud={form.longitud}
+              onSelectLocation={handleLocationSelect}
+            />
+
+            <p className="form-help location-picker__status" role="status">
+              {isResolvingLocation
+                ? "Resolviendo direccion seleccionada..."
+                : "La seleccion del mapa es opcional, pero si existe se guarda junto con la tarjeta."}
+            </p>
+            {locationError ? (
+              <p
+                className="form-help location-picker__status location-picker__status--error"
+                role="alert"
+              >
+                {locationError}
+              </p>
+            ) : null}
+
+            <div className="location-picker__coordinates">
+              <label className="form-group">
+                <span className="form-label">Latitud</span>
+                <input
+                  className="form-input"
+                  disabled
+                  readOnly
+                  value={form.latitud ?? ""}
+                />
+              </label>
+
+              <label className="form-group">
+                <span className="form-label">Longitud</span>
+                <input
+                  className="form-input"
+                  disabled
+                  readOnly
+                  value={form.longitud ?? ""}
+                />
+              </label>
+            </div>
+
+            <div className="form-grid form-grid--two">
+              <label className="form-group">
+                <span className="form-label">Direccion completa</span>
+                <textarea
+                  className="form-input form-input--textarea"
+                  name="direccionCompleta"
+                  onChange={handleFieldChange}
+                  value={form.direccionCompleta}
+                />
+              </label>
+
+              <label className="form-group">
+                <span className="form-label">Referencias</span>
+                <textarea
+                  className="form-input form-input--textarea"
+                  name="referencias"
+                  onChange={handleFieldChange}
+                  value={form.referencias}
+                />
+              </label>
+            </div>
+
+            <div className="form-grid form-grid--three">
+              <label className="form-group">
+                <span className="form-label">Calle</span>
+                <input
+                  className="form-input"
+                  name="calle"
+                  onChange={handleFieldChange}
+                  value={form.calle}
+                />
+              </label>
+
+              <label className="form-group">
+                <span className="form-label">Numero exterior</span>
+                <input
+                  className="form-input"
+                  name="numeroExterior"
+                  onChange={handleFieldChange}
+                  value={form.numeroExterior}
+                />
+              </label>
+
+              <label className="form-group">
+                <span className="form-label">Colonia</span>
+                <input
+                  className="form-input"
+                  name="colonia"
+                  onChange={handleFieldChange}
+                  value={form.colonia}
+                />
+              </label>
+
+              <label className="form-group">
+                <span className="form-label">Municipio</span>
+                <input
+                  className="form-input"
+                  name="municipio"
+                  onChange={handleFieldChange}
+                  value={form.municipio}
+                />
+              </label>
+
+              <label className="form-group">
+                <span className="form-label">Estado</span>
+                <input
+                  className="form-input"
+                  name="estado"
+                  onChange={handleFieldChange}
+                  value={form.estado}
+                />
+              </label>
+
+              <label className="form-group">
+                <span className="form-label">Codigo postal</span>
+                <input
+                  className="form-input"
+                  name="codigoPostal"
+                  onChange={handleFieldChange}
+                  value={form.codigoPostal}
+                />
+              </label>
+            </div>
           </div>
         </section>
 
@@ -718,12 +1056,19 @@ export function NuevaTarjetaPage() {
           {form.primerRespondienteMode === PRIMER_RESPONDIENTE_MODE.SELF ? (
             <div className="surface-card">
               <p className="form-derived-label">Derivado de la sesion</p>
-              <strong>
-                {user?.nombreCompleto ?? "Usuario autenticado sin nombre"}
-              </strong>
+              <div className="derived-user-summary">
+                <p>
+                  <span className="derived-user-summary__label">Grado:</span>{" "}
+                  {user?.grado || "No definido"}
+                </p>
+                <strong>
+                  {buildAuthenticatedUserFullName(user) ||
+                    "Usuario autenticado sin nombre"}
+                </strong>
+              </div>
               <p>
-                Solo se usa el nombre porque el backend de autenticacion no
-                expone grado ni adscripcion.
+                El nombre y el grado se toman del usuario autenticado; la
+                adscripcion sigue capturandose aparte cuando corresponda.
               </p>
             </div>
           ) : (
@@ -785,33 +1130,117 @@ export function NuevaTarjetaPage() {
             </div>
           </div>
           <div className="form-grid form-grid--two">
-            <label className="form-group"><span className="form-label">Tipo de Accidente</span><input className="form-input" name="tipoAccidente" onChange={handleFieldChange} value={form.tipoAccidente} /></label>
-            <label className="form-group"><span className="form-label">Magnitud del Accidente</span><input className="form-input" name="magnitudAccidente" onChange={handleFieldChange} value={form.magnitudAccidente} /></label>
-            <label className="form-group"><span className="form-label">Turno</span><input className="form-input" name="turno" onChange={handleFieldChange} value={form.turno} /></label>
-            <label className="form-group"><span className="form-label">Unidad</span><input className="form-input" name="unidad" onChange={handleFieldChange} value={form.unidad} /></label>
+            <label className="form-group">
+              <span className="form-label">Tipo de Accidente</span>
+              <input
+                className="form-input"
+                name="tipoAccidente"
+                onChange={handleFieldChange}
+                value={form.tipoAccidente}
+              />
+            </label>
+            <label className="form-group">
+              <span className="form-label">Magnitud del Accidente</span>
+              <input
+                className="form-input"
+                name="magnitudAccidente"
+                onChange={handleFieldChange}
+                value={form.magnitudAccidente}
+              />
+            </label>
+            <label className="form-group">
+              <span className="form-label">Turno</span>
+              <input
+                className="form-input"
+                name="turno"
+                onChange={handleFieldChange}
+                value={form.turno}
+              />
+            </label>
+            <label className="form-group">
+              <span className="form-label">Unidad</span>
+              <input
+                className="form-input"
+                name="unidad"
+                onChange={handleFieldChange}
+                value={form.unidad}
+              />
+            </label>
             <label className="form-group">
               <span className="form-label">Personas Involucradas</span>
-              <input className="form-input" type="number" min="0" name="personasInvolucradas" onChange={handleFieldChange} value={form.personasInvolucradas} />
+              <input
+                className="form-input"
+                type="number"
+                min="0"
+                name="personasInvolucradas"
+                onChange={handleFieldChange}
+                value={form.personasInvolucradas}
+              />
               <FieldError message={errors.personasInvolucradas} />
             </label>
             <label className="form-group">
               <span className="form-label">Muertos</span>
-              <input className="form-input" type="number" min="0" name="muertos" onChange={handleFieldChange} value={form.muertos} />
+              <input
+                className="form-input"
+                type="number"
+                min="0"
+                name="muertos"
+                onChange={handleFieldChange}
+                value={form.muertos}
+              />
               <FieldError message={errors.muertos} />
             </label>
             <label className="form-group">
               <span className="form-label">Heridos</span>
-              <input className="form-input" type="number" min="0" name="heridos" onChange={handleFieldChange} value={form.heridos} />
+              <input
+                className="form-input"
+                type="number"
+                min="0"
+                name="heridos"
+                onChange={handleFieldChange}
+                value={form.heridos}
+              />
               <FieldError message={errors.heridos} />
             </label>
             <label className="form-group">
               <span className="form-label">Ilesos</span>
-              <input className="form-input" type="number" min="0" name="ilesos" onChange={handleFieldChange} value={form.ilesos} />
+              <input
+                className="form-input"
+                type="number"
+                min="0"
+                name="ilesos"
+                onChange={handleFieldChange}
+                value={form.ilesos}
+              />
               <FieldError message={errors.ilesos} />
             </label>
-            <label className="form-group"><span className="form-label">Tipo de Acuerdo</span><input className="form-input" name="tipoAcuerdo" onChange={handleFieldChange} value={form.tipoAcuerdo} /></label>
-            <label className="form-group"><span className="form-label">Motivo Puesta a disp. M.P.</span><textarea className="form-input form-input--textarea" name="motivoPuestaMp" onChange={handleFieldChange} value={form.motivoPuestaMp} /></label>
-            <label className="form-group"><span className="form-label">Observaciones</span><textarea className="form-input form-input--textarea" name="observaciones" onChange={handleFieldChange} value={form.observaciones} /></label>
+            <label className="form-group">
+              <span className="form-label">Tipo de Acuerdo</span>
+              <input
+                className="form-input"
+                name="tipoAcuerdo"
+                onChange={handleFieldChange}
+                value={form.tipoAcuerdo}
+              />
+            </label>
+            <label className="form-group">
+              <span className="form-label">Motivo Puesta a disp. M.P.</span>
+              <textarea
+                className="form-input form-input--textarea"
+                name="motivoPuestaMp"
+                onChange={handleFieldChange}
+                value={form.motivoPuestaMp}
+              />
+            </label>
+            <label className="form-group">
+              <span className="form-label">Observaciones</span>
+              <textarea
+                className="form-input form-input--textarea"
+                name="observaciones"
+                onChange={handleFieldChange}
+                value={form.observaciones}
+              />
+            </label>
           </div>
         </section>
 
@@ -937,15 +1366,30 @@ export function NuevaTarjetaPage() {
 
                   <label className="form-group">
                     <span className="form-label">Sexo del conductor</span>
-                    <input className="form-input" name="conductorSexo" onChange={(e) => handleVehiculoChange(index, e)} value={vehiculo.conductorSexo} />
+                    <input
+                      className="form-input"
+                      name="conductorSexo"
+                      onChange={(e) => handleVehiculoChange(index, e)}
+                      value={vehiculo.conductorSexo}
+                    />
                   </label>
                   <label className="form-group">
                     <span className="form-label">Servicio</span>
-                    <input className="form-input" name="servicio" onChange={(e) => handleVehiculoChange(index, e)} value={vehiculo.servicio} />
+                    <input
+                      className="form-input"
+                      name="servicio"
+                      onChange={(e) => handleVehiculoChange(index, e)}
+                      value={vehiculo.servicio}
+                    />
                   </label>
                   <label className="form-group">
-                    <span className="form-label">Sitio / Razón Social</span>
-                    <input className="form-input" name="sitioRazonSocial" onChange={(e) => handleVehiculoChange(index, e)} value={vehiculo.sitioRazonSocial} />
+                    <span className="form-label">Sitio / Razon Social</span>
+                    <input
+                      className="form-input"
+                      name="sitioRazonSocial"
+                      onChange={(e) => handleVehiculoChange(index, e)}
+                      value={vehiculo.sitioRazonSocial}
+                    />
                   </label>
 
                   <label className="form-group">
@@ -965,7 +1409,7 @@ export function NuevaTarjetaPage() {
                   </label>
 
                   <label className="form-group">
-                    <span className="form-label">Numero de serie</span>
+                      <span className="form-label">Numero de serie</span>
                     <input
                       className="form-input"
                       name="numeroSerie"
@@ -1208,12 +1652,19 @@ export function NuevaTarjetaPage() {
           {form.elaboraMode === PRIMER_RESPONDIENTE_MODE.SELF ? (
             <div className="surface-card">
               <p className="form-derived-label">Derivado de la sesion</p>
-              <strong>
-                {user?.nombreCompleto ?? "Usuario autenticado sin nombre"}
-              </strong>
+              <div className="derived-user-summary">
+                <p>
+                  <span className="derived-user-summary__label">Grado:</span>{" "}
+                  {user?.grado || "No definido"}
+                </p>
+                <strong>
+                  {buildAuthenticatedUserFullName(user) ||
+                    "Usuario autenticado sin nombre"}
+                </strong>
+              </div>
               <p>
-                Si el firmante es el oficial autenticado, el nombre se toma de
-                la sesion activa.
+                Si el firmante es el oficial autenticado, el nombre y el grado
+                se toman de la sesion activa.
               </p>
             </div>
           ) : (
@@ -1279,10 +1730,10 @@ export function NuevaTarjetaPage() {
             </button>
             <button
               className="btn btn--secondary"
-              onClick={() => navigate("/dashboard")}
+              onClick={() => navigate("/novedades")}
               type="button"
             >
-              Volver al dashboard
+              Volver a novedades
             </button>
           </div>
         </section>
@@ -1290,3 +1741,4 @@ export function NuevaTarjetaPage() {
     </div>
   );
 }
+

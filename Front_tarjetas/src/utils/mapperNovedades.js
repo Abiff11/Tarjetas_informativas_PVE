@@ -1,5 +1,5 @@
 /**
- * Configuración descriptiva de mapeo (Origen en Tarjeta -> Destino en Tabla)
+  * Configuracion descriptiva de mapeo (Origen en Tarjeta -> Destino en Tabla)
  */
 export const MAPEO_NOVEDADES_CONFIG = {
   ID: { source: "id", type: "directo" },
@@ -52,7 +52,7 @@ export function mapTarjetaToNovedadesRow(tarjeta) {
     "CAUSA DETERMINANTE": tarjeta.causalidad ?? "",
     "VEHICULOS INVOLUCRADOS": vehiculos.length,
 
-    // Vehículo 1
+    // Vehiculo 1
     "NOMBRE 1": getVehData(0, "conductorNombre"),
     "SEXO 1": getVehData(0, "conductorSexo"),
     "EDAD 1": getVehData(0, "conductorEdad"),
@@ -67,7 +67,7 @@ export function mapTarjetaToNovedadesRow(tarjeta) {
     "PLACAS 1": getVehData(0, "placas"),
     "ENTIDAD 1": getVehData(0, "estadoPlacas"),
 
-    // Vehículo 2
+    // Vehiculo 2
     "NOMBRE 2": getVehData(1, "conductorNombre"),
     "SEXO 2": getVehData(1, "conductorSexo"),
     "EDAD 2": getVehData(1, "conductorEdad"),
@@ -82,7 +82,7 @@ export function mapTarjetaToNovedadesRow(tarjeta) {
     "PLACAS 2": getVehData(1, "placas"),
     "ENTIDAD 2": getVehData(1, "estadoPlacas"),
 
-    // Vehículo 3
+    // Vehiculo 3
     "NOMBRE 3": getVehData(2, "conductorNombre"),
     "SEXO 3": getVehData(2, "conductorSexo"),
     "EDAD 3": getVehData(2, "conductorEdad"),
@@ -101,7 +101,7 @@ export function mapTarjetaToNovedadesRow(tarjeta) {
     "MUERTOS": tarjeta.muertos ?? "",
     "HERIDOS": tarjeta.heridos ?? "",
     "ILESOS": tarjeta.ilesos ?? "",
-    "VALOR DE DAÑOS MATERIALES": valorDanosValido,
+    "VALOR DE DANOS MATERIALES": valorDanosValido,
     "TIPO DE ACUERDO": tarjeta.tipoAcuerdo ?? "",
     "MOTIVO POR LO QUE SE PONE A DISP. DEL M.P.": tarjeta.motivoPuestaMp ?? "",
     "OBSERVACIONES": tarjeta.observaciones ?? "",

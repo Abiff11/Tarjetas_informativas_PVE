@@ -64,6 +64,7 @@ export function Sidebar({
 
         <div className="sidebar__user">
           <div className="sidebar__user-name">{userProfile.name}</div>
+          <div className="sidebar__user-grade">{userProfile.gradeLabel}</div>
           <div className="sidebar__user-role">{userProfile.roleLabel}</div>
           <button className="sidebar__logout" onClick={onLogout} type="button">
             Cerrar sesion
@@ -71,7 +72,7 @@ export function Sidebar({
         </div>
 
         <div className="sidebar__footer">
-          <div className="sidebar__version">Bloque 5 · Auth frontend</div>
+          <div className="sidebar__version">Bloque 5 - Auth frontend</div>
         </div>
       </aside>
 

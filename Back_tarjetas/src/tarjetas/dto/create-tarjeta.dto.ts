@@ -4,6 +4,8 @@ import {
   IsArray,
   IsDateString,
   IsInt,
+  IsLatitude,
+  IsLongitude,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -42,13 +44,15 @@ export class CreateTarjetaDto {
   @IsString()
   horaTermino?: string;
 
-  @ApiProperty({
-    example: 'TI-2024-001',
-    description: 'Nomenclatura oficial de la tarjeta',
+  @ApiPropertyOptional({
+    example: '001/2026',
+    description:
+      'Identificador oficial de la tarjeta. Si no se envia, el backend lo genera en formato consecutivo/anio.',
   })
+  @IsOptional()
   @IsString()
   @IsNotEmpty()
-  nomenclatura: string;
+  nomenclatura?: string;
 
   @ApiProperty({
     example: 'Carretera Mexico-Toluca km 25',
@@ -57,6 +61,70 @@ export class CreateTarjetaDto {
   @IsString()
   @IsNotEmpty()
   lugar: string;
+
+  @ApiPropertyOptional({
+    example: 17.0731845,
+    description: 'Latitud seleccionada en el mapa del evento',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsLatitude()
+  latitud?: number;
+
+  @ApiPropertyOptional({
+    example: -96.7265889,
+    description: 'Longitud seleccionada en el mapa del evento',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsLongitude()
+  longitud?: number;
+
+  @ApiPropertyOptional({
+    example: 'Av. Universidad 120, Centro, Oaxaca de Juarez, Oaxaca, 68000',
+    description: 'Direccion completa devuelta por el proveedor de geocodificacion',
+  })
+  @IsOptional()
+  @IsString()
+  direccionCompleta?: string;
+
+  @ApiPropertyOptional({ example: 'Av. Universidad' })
+  @IsOptional()
+  @IsString()
+  calle?: string;
+
+  @ApiPropertyOptional({ example: '120' })
+  @IsOptional()
+  @IsString()
+  numeroExterior?: string;
+
+  @ApiPropertyOptional({ example: 'Centro' })
+  @IsOptional()
+  @IsString()
+  colonia?: string;
+
+  @ApiPropertyOptional({ example: 'Oaxaca de Juarez' })
+  @IsOptional()
+  @IsString()
+  municipio?: string;
+
+  @ApiPropertyOptional({ example: 'Oaxaca' })
+  @IsOptional()
+  @IsString()
+  estado?: string;
+
+  @ApiPropertyOptional({ example: '68000' })
+  @IsOptional()
+  @IsString()
+  codigoPostal?: string;
+
+  @ApiPropertyOptional({
+    example: 'Frente al acceso principal del mercado',
+    description: 'Referencia operativa adicional capturada manualmente',
+  })
+  @IsOptional()
+  @IsString()
+  referencias?: string;
 
   @ApiPropertyOptional({ example: 'Oficial' })
   @IsOptional()

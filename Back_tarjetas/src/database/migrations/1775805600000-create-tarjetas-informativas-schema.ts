@@ -1,4 +1,4 @@
-// This migration encodes the approved Bloque 1 schema directly in PostgreSQL so constraints and audit behavior do not depend on later application layers.
+// This migration freezes the current approved schema in a single baseline so the database can be rebuilt without replaying incremental history.
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class CreateTarjetasInformativasSchema1775805600000
@@ -18,6 +18,16 @@ export class CreateTarjetasInformativasSchema1775805600000
         "hora_termino" time,
         "nomenclatura" character varying(255) NOT NULL,
         "lugar" text NOT NULL,
+        "latitud" numeric(10,7),
+        "longitud" numeric(10,7),
+        "direccion_completa" text,
+        "calle" character varying(150),
+        "numero_exterior" character varying(30),
+        "colonia" character varying(120),
+        "municipio" character varying(120),
+        "estado" character varying(120),
+        "codigo_postal" character varying(20),
+        "referencias" text,
         "primer_respondiente_grado" character varying(50),
         "primer_respondiente_nombre" character varying(200) NOT NULL,
         "primer_respondiente_acompanantes_cantidad" integer,
@@ -27,6 +37,17 @@ export class CreateTarjetasInformativasSchema1775805600000
         "elabora_grado" character varying(50),
         "elabora_nombre" character varying(200) NOT NULL,
         "elabora_adscripcion" character varying(255),
+        "tipo_accidente" character varying(100),
+        "magnitud_accidente" character varying(100),
+        "personas_involucradas" integer,
+        "muertos" integer,
+        "heridos" integer,
+        "ilesos" integer,
+        "tipo_acuerdo" character varying(150),
+        "motivo_puesta_mp" text,
+        "observaciones" text,
+        "turno" character varying(50),
+        "unidad" character varying(100),
         "created_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
         "updated_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
         "deleted_at" TIMESTAMPTZ,
@@ -58,6 +79,10 @@ export class CreateTarjetasInformativasSchema1775805600000
         "propietario_domicilio" text,
         "propietario_nombre" character varying(200),
         "propietario_edad" smallint,
+        "causalidad" text,
+        "conductor_sexo" character varying(50),
+        "servicio" character varying(100),
+        "sitio_razon_social" character varying(255),
         "created_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
         "updated_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
         "deleted_at" TIMESTAMPTZ,
@@ -71,6 +96,29 @@ export class CreateTarjetasInformativasSchema1775805600000
         CONSTRAINT "chk_tarjeta_vehiculos_estimado_danos" CHECK ("estimado_danos" >= 0),
         CONSTRAINT "FK_tarjeta_vehiculos_tarjeta_id"
           FOREIGN KEY ("tarjeta_id") REFERENCES "tarjetas_informativas"("id") ON DELETE CASCADE
+      )
+    `);
+
+    await queryRunner.query(`
+      CREATE TYPE "user_role_enum" AS ENUM ('oficial', 'consulta', 'supervision', 'director')
+    `);
+
+    await queryRunner.query(`
+      CREATE TABLE "users" (
+        "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+        "grado" character varying(100) NOT NULL DEFAULT '',
+        "nombre" character varying(100) NOT NULL DEFAULT '',
+        "apellido_paterno" character varying(100) NOT NULL DEFAULT '',
+        "apellido_materno" character varying(100) NOT NULL DEFAULT '',
+        "nombre_completo" character varying(200) NOT NULL,
+        "username" character varying(100) NOT NULL,
+        "password_hash" character varying(255) NOT NULL,
+        "rol" "user_role_enum" NOT NULL,
+        "activo" boolean NOT NULL DEFAULT true,
+        "created_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
+        "updated_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
+        CONSTRAINT "PK_users_id" PRIMARY KEY ("id"),
+        CONSTRAINT "uq_users_username" UNIQUE ("username")
       )
     `);
 
@@ -148,8 +196,10 @@ export class CreateTarjetasInformativasSchema1775805600000
     );
     await queryRunner.query(`DROP INDEX IF EXISTS "idx_tarjetas_informativas_sector"`);
     await queryRunner.query(`DROP INDEX IF EXISTS "idx_tarjetas_informativas_fecha"`);
+    await queryRunner.query(`DROP TABLE IF EXISTS "users"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "tarjeta_vehiculos"`);
     await queryRunner.query(`DROP TABLE IF EXISTS "tarjetas_informativas"`);
+    await queryRunner.query(`DROP TYPE IF EXISTS "user_role_enum"`);
     await queryRunner.query(`DROP EXTENSION IF EXISTS pgcrypto`);
   }
 }

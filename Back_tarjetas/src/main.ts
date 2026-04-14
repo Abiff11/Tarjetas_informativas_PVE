@@ -10,6 +10,9 @@ import { SocketIoAdapter } from './config/socket-io.adapter';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
+  const port = configService.get<number>('PORT') ?? 3000;
+  const host = configService.get<string>('HOST')?.trim() || 'localhost';
+  const docsHost = host === '0.0.0.0' ? 'localhost' : host;
 
   app.enableShutdownHooks();
   app.enableCors(buildHttpCorsOptions(configService));
@@ -40,8 +43,8 @@ async function bootstrap() {
     },
   });
 
-  await app.listen(process.env.PORT ?? 3000);
-  console.log(`Servidor escuchando en el puerto ${process.env.PORT}`);
-  console.log(`Documentacion disponible en http://localhost:3000/api/docs`);
+  await app.listen(port, host);
+  console.log(`Servidor escuchando en http://${host}:${port}`);
+  console.log(`Documentacion disponible en http://${docsHost}:${port}/api/docs`);
 }
 bootstrap();

@@ -9,6 +9,10 @@ import { LoginDto } from './dto/login.dto';
 
 export type AuthenticatedUserResponse = {
   id: string;
+  grado: string;
+  nombre: string;
+  apellidoPaterno: string;
+  apellidoMaterno: string;
   nombreCompleto: string;
   username: string;
   rol: User['rol'];
@@ -24,6 +28,18 @@ type JwtPayload = {
   username: string;
   rol: User['rol'];
 };
+
+function buildNombreCompleto(user: User): string {
+  const nombreCompleto = [
+    user.nombre.trim(),
+    user.apellidoPaterno.trim(),
+    user.apellidoMaterno.trim(),
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return nombreCompleto || user.nombreCompleto;
+}
 
 @Injectable()
 export class AuthService {
@@ -82,7 +98,11 @@ export class AuthService {
   ): AuthenticatedUserResponse {
     return {
       id: user.id,
-      nombreCompleto: user.nombreCompleto,
+      grado: user.grado,
+      nombre: user.nombre,
+      apellidoPaterno: user.apellidoPaterno,
+      apellidoMaterno: user.apellidoMaterno,
+      nombreCompleto: buildNombreCompleto(user),
       username: user.username,
       rol: user.rol,
     };

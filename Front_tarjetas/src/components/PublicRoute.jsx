@@ -1,8 +1,9 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { resolveHomePath } from '../auth/auth.constants';
 
 export function PublicRoute() {
-  const { isAuthenticated, isBootstrapping } = useAuth();
+  const { isAuthenticated, isBootstrapping, user } = useAuth();
   const location = useLocation();
 
   if (isBootstrapping) {
@@ -17,7 +18,7 @@ export function PublicRoute() {
     return (
       <Navigate
         replace
-        to={location.state?.from?.pathname ?? '/dashboard'}
+        to={location.state?.from?.pathname ?? resolveHomePath(user?.rol)}
       />
     );
   }

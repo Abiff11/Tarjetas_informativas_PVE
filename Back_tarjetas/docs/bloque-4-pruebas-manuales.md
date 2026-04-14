@@ -17,8 +17,8 @@ Validar la conexion autenticada al namespace `/tarjetas` y la emision de `tarjet
 
 Si no configuraste usernames personalizados en el seed:
 
-- `OFICIAL`: `oficial.seed`
-- `CONSULTA`: `consulta.seed`
+- `OFICIAL`: `oficial.ana.salgado`
+- `CONSULTA`: `consulta.mariana.ruiz`
 
 ## Paso 1. Obtener tokens JWT
 
@@ -28,7 +28,7 @@ Si no configuraste usernames personalizados en el seed:
 
 ```json
 {
-  "username": "oficial.seed",
+  "username": "oficial.ana.salgado",
   "password": "<valor configurado en SEED_DEFAULT_PASSWORD o SEED_OFICIAL_PASSWORD>"
 }
 ```
@@ -39,7 +39,7 @@ Si no configuraste usernames personalizados en el seed:
 
 ```json
 {
-  "username": "consulta.seed",
+  "username": "consulta.mariana.ruiz",
   "password": "<valor configurado en SEED_DEFAULT_PASSWORD o SEED_CONSULTA_PASSWORD>"
 }
 ```

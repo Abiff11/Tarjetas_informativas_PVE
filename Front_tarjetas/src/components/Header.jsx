@@ -34,6 +34,7 @@ export function Header({
           <div className="header__user-avatar">{userProfile.initials}</div>
           <div>
             <div className="header__user-name">{userProfile.name}</div>
+            <div className="header__user-grade">{userProfile.gradeLabel}</div>
             <div className="header__user-shift">@{userProfile.username}</div>
           </div>
         </div>

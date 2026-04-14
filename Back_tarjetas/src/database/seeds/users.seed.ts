@@ -5,11 +5,33 @@ import { UserRole } from '../../users/enums/user-role.enum';
 import { User } from '../../users/entities/user.entity';
 
 type SeedUserInput = {
-  nombreCompleto: string;
+  grado: string;
+  nombre: string;
+  apellidoPaterno: string;
+  apellidoMaterno: string;
   username: string;
   password: string;
   rol: UserRole;
 };
+
+// Official police hierarchy for Oaxaca institutions, based on the
+// Ley del Sistema Estatal de Seguridad Publica de Oaxaca, arts. 92-93.
+const OAXACA_POLICE_RANKS = Object.freeze({
+  ESCALA_BASICA: ['Policia', 'Policia Tercero', 'Policia Segundo', 'Policia Primero'],
+  OFICIALES: ['Suboficial', 'Oficial', 'Subinspector'],
+  INSPECTORES: ['Inspector', 'Inspector Jefe', 'Inspector General'],
+  COMISARIOS: ['Comisario', 'Comisario Jefe', 'Comisario General'],
+});
+
+function buildNombreCompleto(seedUser: SeedUserInput): string {
+  return [
+    seedUser.nombre.trim(),
+    seedUser.apellidoPaterno.trim(),
+    seedUser.apellidoMaterno.trim(),
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
 
 function getRequiredEnvVar(name: string, ...fallbackNames: string[]): string {
   const value = process.env[name]?.trim();
@@ -56,9 +78,18 @@ function getOptionalEnvVar(
 function buildSeedUsers(): SeedUserInput[] {
   return [
     {
-      nombreCompleto: getOptionalEnvVar(
-        'SEED_OFICIAL_1_NOMBRE_COMPLETO',
-        'Ana Lucia Salgado Romero',
+      grado: getOptionalEnvVar(
+        'SEED_OFICIAL_1_GRADO',
+        OAXACA_POLICE_RANKS.ESCALA_BASICA[3],
+      ),
+      nombre: getOptionalEnvVar('SEED_OFICIAL_1_NOMBRE', 'Ana Lucia'),
+      apellidoPaterno: getOptionalEnvVar(
+        'SEED_OFICIAL_1_APELLIDO_PATERNO',
+        'Salgado',
+      ),
+      apellidoMaterno: getOptionalEnvVar(
+        'SEED_OFICIAL_1_APELLIDO_MATERNO',
+        'Romero',
       ),
       username: getOptionalEnvVar(
         'SEED_OFICIAL_1_USERNAME',
@@ -72,9 +103,18 @@ function buildSeedUsers(): SeedUserInput[] {
       rol: UserRole.OFICIAL,
     },
     {
-      nombreCompleto: getOptionalEnvVar(
-        'SEED_OFICIAL_2_NOMBRE_COMPLETO',
-        'Jose Manuel Cardenas Vega',
+      grado: getOptionalEnvVar(
+        'SEED_OFICIAL_2_GRADO',
+        OAXACA_POLICE_RANKS.ESCALA_BASICA[2],
+      ),
+      nombre: getOptionalEnvVar('SEED_OFICIAL_2_NOMBRE', 'Jose Manuel'),
+      apellidoPaterno: getOptionalEnvVar(
+        'SEED_OFICIAL_2_APELLIDO_PATERNO',
+        'Cardenas',
+      ),
+      apellidoMaterno: getOptionalEnvVar(
+        'SEED_OFICIAL_2_APELLIDO_MATERNO',
+        'Vega',
       ),
       username: getOptionalEnvVar(
         'SEED_OFICIAL_2_USERNAME',
@@ -87,9 +127,18 @@ function buildSeedUsers(): SeedUserInput[] {
       rol: UserRole.OFICIAL,
     },
     {
-      nombreCompleto: getOptionalEnvVar(
-        'SEED_OFICIAL_3_NOMBRE_COMPLETO',
-        'Ricardo Ivan Mejia Torres',
+      grado: getOptionalEnvVar(
+        'SEED_OFICIAL_3_GRADO',
+        OAXACA_POLICE_RANKS.ESCALA_BASICA[1],
+      ),
+      nombre: getOptionalEnvVar('SEED_OFICIAL_3_NOMBRE', 'Ricardo Ivan'),
+      apellidoPaterno: getOptionalEnvVar(
+        'SEED_OFICIAL_3_APELLIDO_PATERNO',
+        'Mejia',
+      ),
+      apellidoMaterno: getOptionalEnvVar(
+        'SEED_OFICIAL_3_APELLIDO_MATERNO',
+        'Torres',
       ),
       username: getOptionalEnvVar(
         'SEED_OFICIAL_3_USERNAME',
@@ -102,9 +151,18 @@ function buildSeedUsers(): SeedUserInput[] {
       rol: UserRole.OFICIAL,
     },
     {
-      nombreCompleto: getOptionalEnvVar(
-        'SEED_CONSULTA_1_NOMBRE_COMPLETO',
-        'Mariana Fernanda Ruiz Lopez',
+      grado: getOptionalEnvVar(
+        'SEED_CONSULTA_1_GRADO',
+        OAXACA_POLICE_RANKS.ESCALA_BASICA[0],
+      ),
+      nombre: getOptionalEnvVar('SEED_CONSULTA_1_NOMBRE', 'Mariana Fernanda'),
+      apellidoPaterno: getOptionalEnvVar(
+        'SEED_CONSULTA_1_APELLIDO_PATERNO',
+        'Ruiz',
+      ),
+      apellidoMaterno: getOptionalEnvVar(
+        'SEED_CONSULTA_1_APELLIDO_MATERNO',
+        'Lopez',
       ),
       username: getOptionalEnvVar(
         'SEED_CONSULTA_1_USERNAME',
@@ -118,9 +176,18 @@ function buildSeedUsers(): SeedUserInput[] {
       rol: UserRole.CONSULTA,
     },
     {
-      nombreCompleto: getOptionalEnvVar(
-        'SEED_SUPERVISION_NOMBRE_COMPLETO',
-        'Claudia Patricia Herrera Soto',
+      grado: getOptionalEnvVar(
+        'SEED_SUPERVISION_GRADO',
+        OAXACA_POLICE_RANKS.INSPECTORES[0],
+      ),
+      nombre: getOptionalEnvVar('SEED_SUPERVISION_NOMBRE', 'Claudia Patricia'),
+      apellidoPaterno: getOptionalEnvVar(
+        'SEED_SUPERVISION_APELLIDO_PATERNO',
+        'Herrera',
+      ),
+      apellidoMaterno: getOptionalEnvVar(
+        'SEED_SUPERVISION_APELLIDO_MATERNO',
+        'Soto',
       ),
       username: getOptionalEnvVar(
         'SEED_SUPERVISION_USERNAME',
@@ -133,9 +200,18 @@ function buildSeedUsers(): SeedUserInput[] {
       rol: UserRole.SUPERVISION,
     },
     {
-      nombreCompleto: getOptionalEnvVar(
-        'SEED_DIRECTOR_NOMBRE_COMPLETO',
-        'Alejandro Martin Ponce Valdes',
+      grado: getOptionalEnvVar(
+        'SEED_DIRECTOR_GRADO',
+        OAXACA_POLICE_RANKS.COMISARIOS[2],
+      ),
+      nombre: getOptionalEnvVar('SEED_DIRECTOR_NOMBRE', 'Alejandro Martin'),
+      apellidoPaterno: getOptionalEnvVar(
+        'SEED_DIRECTOR_APELLIDO_PATERNO',
+        'Ponce',
+      ),
+      apellidoMaterno: getOptionalEnvVar(
+        'SEED_DIRECTOR_APELLIDO_MATERNO',
+        'Valdes',
       ),
       username: getOptionalEnvVar(
         'SEED_DIRECTOR_USERNAME',
@@ -163,7 +239,11 @@ async function run(): Promise<void> {
 
       await userRepository.upsert(
         {
-          nombreCompleto: seedUser.nombreCompleto,
+          grado: seedUser.grado,
+          nombre: seedUser.nombre,
+          apellidoPaterno: seedUser.apellidoPaterno,
+          apellidoMaterno: seedUser.apellidoMaterno,
+          nombreCompleto: buildNombreCompleto(seedUser),
           username: seedUser.username,
           passwordHash,
           rol: seedUser.rol,

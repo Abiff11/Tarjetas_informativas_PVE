@@ -14,6 +14,18 @@ export class User {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  @Column({ type: 'varchar', length: 100, default: '' })
+  grado: string;
+
+  @Column({ type: 'varchar', length: 100, default: '' })
+  nombre: string;
+
+  @Column({ name: 'apellido_paterno', type: 'varchar', length: 100, default: '' })
+  apellidoPaterno: string;
+
+  @Column({ name: 'apellido_materno', type: 'varchar', length: 100, default: '' })
+  apellidoMaterno: string;
+
   @Column({ name: 'nombre_completo', type: 'varchar', length: 200 })
   nombreCompleto: string;
 

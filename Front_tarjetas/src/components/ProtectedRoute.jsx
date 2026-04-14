@@ -1,7 +1,8 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { resolveHomePath } from '../auth/auth.constants';
 
-export function ProtectedRoute({ allowedRoles }) {
+export function ProtectedRoute({ allowedRoles, redirectTo }) {
   const { isAuthenticated, isBootstrapping, user } = useAuth();
   const location = useLocation();
 
@@ -18,7 +19,12 @@ export function ProtectedRoute({ allowedRoles }) {
   }
 
   if (allowedRoles?.length && !allowedRoles.includes(user?.rol)) {
-    return <Navigate replace to="/dashboard" />;
+    return (
+      <Navigate
+        replace
+        to={redirectTo ?? resolveHomePath(user?.rol)}
+      />
+    );
   }
 
   return <Outlet />;

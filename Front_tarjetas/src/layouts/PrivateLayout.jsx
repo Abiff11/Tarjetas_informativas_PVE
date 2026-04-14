@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import { USER_ROLES } from '../auth/auth.constants';
+import {
+  EXECUTIVE_DASHBOARD_ROLES,
+  TARJETAS_VIEW_ROLES,
+  USER_ROLES,
+} from '../auth/auth.constants';
 import { Header } from '../components/Header';
 import { Sidebar } from '../components/Sidebar';
 
@@ -14,6 +18,13 @@ const navigationConfig = [
       {
         badge: 'Live',
         label: 'Novedades',
+        roles: TARJETAS_VIEW_ROLES,
+        to: '/novedades',
+      },
+      {
+        badge: 'Exec',
+        label: 'Dashboard',
+        roles: EXECUTIVE_DASHBOARD_ROLES,
         to: '/dashboard',
       },
     ],
@@ -39,9 +50,28 @@ const routeMeta = {
     title: 'Nueva tarjeta informativa',
   },
   '/dashboard': {
-    eyebrow: 'Consulta en tiempo real',
-    focusLabel: 'Rol activo',
+    eyebrow: 'Comando y direccion',
+    focusLabel: 'Vista',
+    focusValue: 'Ejecutiva',
+    title: 'Dashboard ejecutivo',
+  },
+  '/novedades': {
+    eyebrow: 'Consulta operativa',
+    focusLabel: 'Vista',
+    focusValue: 'Tiempo real',
     title: 'Novedades',
+  },
+  '/sin-acceso': {
+    eyebrow: 'Control de acceso',
+    focusLabel: 'Estado',
+    focusValue: 'Restringido',
+    title: 'Sin acceso',
+  },
+  '/tarjetas/:tarjetaId': {
+    eyebrow: 'Consulta detallada',
+    focusLabel: 'Vista',
+    focusValue: 'Detalle',
+    title: 'Detalle de tarjeta informativa',
   },
 };
 
@@ -56,6 +86,22 @@ function buildInitials(fullName) {
     .slice(0, 2)
     .map((namePart) => namePart[0]?.toUpperCase() ?? '')
     .join('');
+}
+
+function buildAuthenticatedUserFullName(user) {
+  const fullName = [
+    user?.nombre?.trim(),
+    user?.apellidoPaterno?.trim(),
+    user?.apellidoMaterno?.trim(),
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return fullName || user?.nombreCompleto || 'Usuario sin nombre';
+}
+
+function formatGradeLabel(grado) {
+  return grado?.trim() || 'Grado no definido';
 }
 
 function buildNavigationSections(role) {
@@ -77,6 +123,14 @@ function formatRoleLabel(role) {
   return role ? role.toUpperCase() : 'SIN ROL';
 }
 
+function resolveRouteMeta(pathname) {
+  if (pathname.startsWith('/tarjetas/')) {
+    return routeMeta['/tarjetas/:tarjetaId'];
+  }
+
+  return routeMeta[pathname] ?? routeMeta['/dashboard'];
+}
+
 export function PrivateLayout() {
   const [isDesktopViewport, setIsDesktopViewport] = useState(() =>
     typeof window !== 'undefined'
@@ -88,10 +142,12 @@ export function PrivateLayout() {
   const { logout, user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const currentRouteMeta = routeMeta[location.pathname] ?? routeMeta['/dashboard'];
+  const currentRouteMeta = resolveRouteMeta(location.pathname);
+  const authenticatedUserFullName = buildAuthenticatedUserFullName(user);
   const userProfile = {
-    initials: buildInitials(user?.nombreCompleto),
-    name: user?.nombreCompleto ?? 'Usuario sin nombre',
+    gradeLabel: formatGradeLabel(user?.grado),
+    initials: buildInitials(authenticatedUserFullName),
+    name: authenticatedUserFullName,
     roleLabel: formatRoleLabel(user?.rol),
     username: user?.username ?? 'sin-usuario',
   };

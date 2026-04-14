@@ -25,6 +25,7 @@ export function connectTarjetasRealtime({
   token,
   onConnectionChange,
   onCreated,
+  onError,
   onUpdated,
 }) {
   const socket = io(buildSocketUrl(), {
@@ -33,7 +34,7 @@ export function connectTarjetasRealtime({
     },
     autoConnect: true,
     reconnection: true,
-    transports: ['websocket'],
+    transports: ['polling', 'websocket'],
   });
 
   socket.on('connect', () => {
@@ -48,15 +49,18 @@ export function connectTarjetasRealtime({
     onConnectionChange?.(TARJETAS_CONNECTION_STATUS.RECONNECTING);
   });
 
-  socket.io.on('reconnect_error', () => {
+  socket.io.on('reconnect_error', (error) => {
+    onError?.(error);
     onConnectionChange?.(TARJETAS_CONNECTION_STATUS.RECONNECTING);
   });
 
-  socket.io.on('error', () => {
+  socket.io.on('error', (error) => {
+    onError?.(error);
     onConnectionChange?.(TARJETAS_CONNECTION_STATUS.DISCONNECTED);
   });
 
-  socket.on('connect_error', () => {
+  socket.on('connect_error', (error) => {
+    onError?.(error);
     onConnectionChange?.(TARJETAS_CONNECTION_STATUS.DISCONNECTED);
   });
 

@@ -92,8 +92,8 @@ function buildDatabaseOptions(readEnvValue: EnvValueReader): DataSourceOptions {
     entities: databaseEntities,
     migrations: [join(__dirname, 'migrations', '*.{ts,js}')],
     migrationsTableName: 'typeorm_migrations',
-    synchronize: true,
-    ssl: sslEnabled ? { rejectUnauthorized: false } : false,
+    migrationsRun: true,
+    synchronize: false,
     dropSchema: false,
   };
 }

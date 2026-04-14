@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+﻿import { Link } from 'react-router-dom';
 
 const closureClassNames = {
   abierta: 'badge badge--warning',
@@ -117,3 +117,4 @@ export function CardsTable({
     </section>
   );
 }
+

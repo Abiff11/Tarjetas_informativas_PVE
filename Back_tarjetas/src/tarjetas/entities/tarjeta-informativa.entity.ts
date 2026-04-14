@@ -42,6 +42,36 @@ export class TarjetaInformativa {
   @Column({ type: 'text' })
   lugar: string;
 
+  @Column({ type: 'numeric', precision: 10, scale: 7, nullable: true })
+  latitud: number | null;
+
+  @Column({ type: 'numeric', precision: 10, scale: 7, nullable: true })
+  longitud: number | null;
+
+  @Column({ name: 'direccion_completa', type: 'text', nullable: true })
+  direccionCompleta: string | null;
+
+  @Column({ type: 'varchar', length: 150, nullable: true })
+  calle: string | null;
+
+  @Column({ name: 'numero_exterior', type: 'varchar', length: 30, nullable: true })
+  numeroExterior: string | null;
+
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  colonia: string | null;
+
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  municipio: string | null;
+
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  estado: string | null;
+
+  @Column({ name: 'codigo_postal', type: 'varchar', length: 20, nullable: true })
+  codigoPostal: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  referencias: string | null;
+
   @Column({
     name: 'primer_respondiente_grado',
     type: 'varchar',
@@ -93,7 +123,7 @@ export class TarjetaInformativa {
   })
   elaboraAdscripcion: string | null;
 
-  @Column({ type: 'varchar', length: 100, nullable: true })
+  @Column({ name: 'tipo_accidente', type: 'varchar', length: 100, nullable: true })
   tipoAccidente: string | null;
 
   @Column({ name: 'magnitud_accidente', type: 'varchar', length: 100, nullable: true })

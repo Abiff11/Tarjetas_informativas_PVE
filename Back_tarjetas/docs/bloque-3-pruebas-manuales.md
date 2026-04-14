@@ -16,10 +16,10 @@ Validar el CRUD REST del modulo `tarjetas`, la autorizacion por rol y el borrado
 
 Si no configuraste usernames personalizados en el seed, estos son los usuarios que quedan disponibles:
 
-- Usuario `OFICIAL`: `oficial.seed`
-- Usuario `CONSULTA`: `consulta.seed`
+- Usuario `OFICIAL`: `oficial.ana.salgado`
+- Usuario `CONSULTA`: `consulta.mariana.ruiz`
 
-Si definiste `SEED_OFICIAL_USERNAME` o `SEED_CONSULTA_USERNAME`, usa esos valores en lugar de los defaults.
+Si definiste `SEED_OFICIAL_1_USERNAME` o `SEED_CONSULTA_1_USERNAME`, usa esos valores en lugar de los defaults.
 
 ## Archivos modificados en Bloque 3
 
@@ -43,8 +43,8 @@ Si definiste `SEED_OFICIAL_USERNAME` o `SEED_CONSULTA_USERNAME`, usa esos valore
 ## Flujo recomendado
 
 1. Ejecutar `npm run seed:users`
-2. Iniciar sesion como `oficial.seed` y guardar el `accessToken`
-3. Iniciar sesion como `consulta.seed` y guardar el `accessToken`
+2. Iniciar sesion como `oficial.ana.salgado` y guardar el `accessToken`
+3. Iniciar sesion como `consulta.mariana.ruiz` y guardar el `accessToken`
 4. Crear una tarjeta con `oficial`
 5. Listar tarjetas con `oficial`
 6. Consultar detalle con `oficial`
@@ -60,7 +60,7 @@ Si definiste `SEED_OFICIAL_USERNAME` o `SEED_CONSULTA_USERNAME`, usa esos valore
 
 ```json
 {
-  "username": "oficial.seed",
+  "username": "oficial.ana.salgado",
   "password": "<valor configurado en SEED_DEFAULT_PASSWORD o SEED_OFICIAL_PASSWORD>"
 }
 ```
@@ -69,7 +69,7 @@ Si definiste `SEED_OFICIAL_USERNAME` o `SEED_CONSULTA_USERNAME`, usa esos valore
 
 ```json
 {
-  "username": "consulta.seed",
+  "username": "consulta.mariana.ruiz",
   "password": "<valor configurado en SEED_DEFAULT_PASSWORD o SEED_CONSULTA_PASSWORD>"
 }
 ```
@@ -84,10 +84,10 @@ Respuesta esperada en ambos casos:
 
 Antes del CRUD, conviene validar:
 
-- `POST /auth/login` con `oficial.seed` responde `200 OK`
-- `POST /auth/login` con `consulta.seed` responde `200 OK`
-- `GET /auth/me` con token de `oficial.seed` devuelve `rol: "oficial"`
-- `GET /auth/me` con token de `consulta.seed` devuelve `rol: "consulta"`
+- `POST /auth/login` con `oficial.ana.salgado` responde `200 OK`
+- `POST /auth/login` con `consulta.mariana.ruiz` responde `200 OK`
+- `GET /auth/me` con token de `oficial.ana.salgado` devuelve `rol: "oficial"`
+- `GET /auth/me` con token de `consulta.mariana.ruiz` devuelve `rol: "consulta"`
 
 ## Payload minimo valido para crear tarjeta
 

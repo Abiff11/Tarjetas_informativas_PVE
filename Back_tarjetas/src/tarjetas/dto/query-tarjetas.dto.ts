@@ -1,8 +1,17 @@
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export class QueryTarjetasDto {
+  @ApiPropertyOptional({
+    description:
+      'Texto de busqueda aplicado sobre el identificador de la tarjeta informativa',
+    example: '001/2026',
+  })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
   @ApiPropertyOptional({ default: 1, description: 'Numero de pagina' })
   @IsOptional()
   @Type(() => Number)

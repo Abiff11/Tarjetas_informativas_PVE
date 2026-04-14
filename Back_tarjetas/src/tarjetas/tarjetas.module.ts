@@ -5,6 +5,7 @@ import { AuthModule } from '../auth/auth.module';
 import { TarjetaInformativa } from './entities/tarjeta-informativa.entity';
 import { TarjetaVehiculo } from './entities/tarjeta-vehiculo.entity';
 import { TarjetasController } from './tarjetas.controller';
+import { TarjetasGeocodingService } from './tarjetas-geocoding.service';
 import { TarjetasGateway } from './tarjetas.gateway';
 import { TarjetasService } from './tarjetas.service';
 
@@ -14,7 +15,7 @@ import { TarjetasService } from './tarjetas.service';
     AuthModule,
   ],
   controllers: [TarjetasController],
-  providers: [TarjetasService, TarjetasGateway],
+  providers: [TarjetasService, TarjetasGateway, TarjetasGeocodingService],
   exports: [TarjetasService],
 })
 export class TarjetasModule {}

@@ -17,6 +17,8 @@ import { normalizeFlexibleTime } from './utils/time-format.util';
 
 @Injectable()
 export class TarjetasService {
+  private static readonly NOMENCLATURA_SEQUENCE_WIDTH = 3;
+
   constructor(
     @InjectRepository(TarjetaInformativa)
     private readonly tarjetaRepository: Repository<TarjetaInformativa>,
@@ -35,13 +37,18 @@ export class TarjetasService {
         async (manager) => {
           const tarjetaRepository = manager.getRepository(TarjetaInformativa);
           const vehiculoRepository = manager.getRepository(TarjetaVehiculo);
-          const { vehiculos, ...tarjetaData } = createTarjetaDto;
+          const { vehiculos, ...rawTarjetaData } = createTarjetaDto;
+          const { nomenclatura: incomingNomenclatura, ...tarjetaData } =
+            rawTarjetaData;
+          void incomingNomenclatura;
           const normalizedTarjetaData = this.normalizeTarjetaTimes(tarjetaData);
           const serializedVehiculoCausalidades =
             this.serializeVehiculoCausalidades(vehiculos);
+          const nomenclatura = await this.generateTarjetaIdentifier(manager);
 
           const tarjeta = tarjetaRepository.create({
             ...normalizedTarjetaData,
+            nomenclatura,
             causalidad: serializedVehiculoCausalidades,
           });
           const savedTarjeta = await tarjetaRepository.save(tarjeta);
@@ -69,7 +76,7 @@ export class TarjetasService {
   }
 
   async findAll(query: QueryTarjetasDto) {
-    const { page = 1, limit = 10 } = query;
+    const { page = 1, limit = 10, search } = query;
     const skip = (page - 1) * limit;
 
     const queryBuilder = this.tarjetaRepository
@@ -84,6 +91,17 @@ export class TarjetasService {
       .addOrderBy('vehiculos.numeroVehiculo', 'ASC')
       .skip(skip)
       .take(limit);
+
+    const normalizedSearch = search?.trim();
+
+    if (normalizedSearch) {
+      queryBuilder.andWhere(
+        "tarjeta.nomenclatura ILIKE :search ESCAPE '\\'",
+        {
+          search: `%${this.escapeLikeValue(normalizedSearch)}%`,
+        },
+      );
+    }
 
     const [data, total] = await queryBuilder.getManyAndCount();
     const normalizedData = data.map((tarjeta) =>
@@ -119,7 +137,10 @@ export class TarjetasService {
           const tarjetaRepository = manager.getRepository(TarjetaInformativa);
           const vehiculoRepository = manager.getRepository(TarjetaVehiculo);
           const tarjeta = await this.findActiveTarjetaOrFail(id, manager);
-          const { vehiculos, ...updateData } = updateTarjetaDto;
+          const { vehiculos, ...rawUpdateData } = updateTarjetaDto;
+          const { nomenclatura: incomingNomenclatura, ...updateData } =
+            rawUpdateData;
+          void incomingNomenclatura;
           const normalizedUpdateData = this.normalizeTarjetaTimes(updateData);
 
           Object.assign(tarjeta, normalizedUpdateData);
@@ -204,6 +225,42 @@ export class TarjetasService {
         tarjetaId,
       }),
     );
+  }
+
+  private async generateTarjetaIdentifier(
+    manager: EntityManager,
+  ): Promise<string> {
+    const currentYear = new Date().getFullYear();
+    const currentYearStart = new Date(Date.UTC(currentYear, 0, 1, 0, 0, 0));
+    const nextYearStart = new Date(Date.UTC(currentYear + 1, 0, 1, 0, 0, 0));
+    const tarjetaTablePath =
+      manager.getRepository(TarjetaInformativa).metadata.tablePath;
+
+    // This lock serializes the yearly sequence so all officials share one global folio.
+    await manager.query('SELECT pg_advisory_xact_lock($1)', [currentYear]);
+
+    const sequenceCountResult = (await manager.query(
+      `
+        SELECT COUNT(*)::integer AS "yearlySequenceCount"
+        FROM ${tarjetaTablePath}
+        WHERE created_at >= $1
+          AND created_at < $2
+      `,
+      [currentYearStart.toISOString(), nextYearStart.toISOString()],
+    )) as Array<{ yearlySequenceCount?: string | number | null }>;
+    const currentSequence = Number(
+      sequenceCountResult[0]?.yearlySequenceCount ?? 0,
+    );
+    const nextSequence = Number.isFinite(currentSequence) ? currentSequence + 1 : 1;
+
+    return this.formatTarjetaIdentifier(nextSequence, currentYear);
+  }
+
+  private formatTarjetaIdentifier(sequence: number, year: number): string {
+    return `${String(sequence).padStart(
+      TarjetasService.NOMENCLATURA_SEQUENCE_WIDTH,
+      '0',
+    )}/${year}`;
   }
 
   private async syncVehiculos(
@@ -315,6 +372,10 @@ export class TarjetasService {
     }
 
     return normalizedTime;
+  }
+
+  private escapeLikeValue(value: string): string {
+    return value.replace(/[\\%_]/g, '\\$&');
   }
 
   private serializeVehiculoCausalidades(

@@ -11,6 +11,30 @@ export class AuthenticatedUserResponseDto {
   id: string;
 
   @ApiProperty({
+    description: 'Grado del usuario autenticado.',
+    example: 'Oficial',
+  })
+  grado: string;
+
+  @ApiProperty({
+    description: 'Nombre del usuario autenticado.',
+    example: 'Juan',
+  })
+  nombre: string;
+
+  @ApiProperty({
+    description: 'Apellido paterno del usuario autenticado.',
+    example: 'Perez',
+  })
+  apellidoPaterno: string;
+
+  @ApiProperty({
+    description: 'Apellido materno del usuario autenticado.',
+    example: 'Lopez',
+  })
+  apellidoMaterno: string;
+
+  @ApiProperty({
     description: 'Nombre completo del usuario autenticado.',
     example: 'Juan Perez Lopez',
   })

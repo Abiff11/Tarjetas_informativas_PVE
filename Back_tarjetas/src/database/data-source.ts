@@ -1,4 +1,4 @@
-// This data source exists only for persistence tasks in Bloque 1, so migrations can run without introducing controllers or business services.
+// This data source exists so the single baseline migration can be reused by the CLI without coupling persistence tasks to the Nest runtime.
 import 'dotenv/config';
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';

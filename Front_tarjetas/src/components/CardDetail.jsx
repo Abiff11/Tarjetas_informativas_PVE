@@ -1,4 +1,4 @@
-// El componente ahora renderiza la vista en formato narrativo plano respetando el dise\u00f1o de oficio
+﻿// El componente ahora renderiza la vista en formato narrativo plano respetando el dise\u00f1o de oficio
 export function CardDetail({ selectedCard }) {
   if (!selectedCard) {
     return (
@@ -38,6 +38,12 @@ export function CardDetail({ selectedCard }) {
     return `${grado}${nombre} ${acompLabel}${unidad}.`;
   };
 
+  const coordenadas =
+    typeof selectedCard.latitud === "number" &&
+    typeof selectedCard.longitud === "number"
+      ? `${selectedCard.latitud.toFixed(6)}, ${selectedCard.longitud.toFixed(6)}`
+      : "NO ESPECIFICADAS";
+
   return (
     <div className="dashboard-grid">
       <section className="card card--detail" style={{ fontFamily: "monospace", fontSize: "14px", lineHeight: "1.6", textTransform: "uppercase" }}>
@@ -51,6 +57,8 @@ export function CardDetail({ selectedCard }) {
           <p>HORA DE TERMINO: {selectedCard.horaTermino || "PENDIENTE"}.</p>
           <p>NOMENCLATURA: {selectedCard.nomenclatura}.</p>
           <p>LUGAR {selectedCard.lugar}.</p>
+          <p>DIRECCION GEOCODIFICADA: {selectedCard.direccionCompleta || "NO ESPECIFICADA"}.</p>
+          <p>COORDENADAS: {coordenadas}.</p>
           <p>PRIMER RESPONDIENTE:</p>
           <p>{buildPrimerRespondienteText()}</p>
         </div>
@@ -82,6 +90,7 @@ export function CardDetail({ selectedCard }) {
         <div>
           <p>CAUSALIDAD: {selectedCard.causalidad || "NO ESPECIFICADA"}</p>
           <p>RESULTADOS: {selectedCard.resultados || "PENDIENTE"}.</p>
+          <p>REFERENCIAS DEL LUGAR: {selectedCard.referencias || "NO ESPECIFICADAS"}.</p>
           <br/>
           <p>RESPETUOSAMENTE:</p>
           <p>EL POLIC\u00cdA VIAL ESTATAL ADSCRITO AL {selectedCard.elaboraAdscripcion || "NO ESPECIFICADO"}</p>
@@ -92,3 +101,4 @@ export function CardDetail({ selectedCard }) {
     </div>
   );
 }
+

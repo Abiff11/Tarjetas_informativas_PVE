@@ -103,6 +103,8 @@ export class TarjetasGateway
     const allowedRoles = new Set<UserRole>([
       UserRole.OFICIAL,
       UserRole.CONSULTA,
+      UserRole.SUPERVISION,
+      UserRole.DIRECTOR,
     ]);
 
     if (allowedRoles.has(user.rol)) {

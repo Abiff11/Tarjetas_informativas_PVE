@@ -1,4 +1,4 @@
-function parseIsoDate(dateValue) {
+﻿function parseIsoDate(dateValue) {
   const parsedDate = new Date(dateValue);
 
   return Number.isNaN(parsedDate.getTime()) ? null : parsedDate;
@@ -197,3 +197,4 @@ export function filterCards(cards, filters) {
     return matchesSearch && matchesSector && matchesDate;
   });
 }
+

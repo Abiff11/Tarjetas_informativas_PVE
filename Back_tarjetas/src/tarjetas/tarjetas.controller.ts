@@ -26,7 +26,9 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../users/enums/user-role.enum';
 import { CreateTarjetaDto } from './dto/create-tarjeta.dto';
 import { QueryTarjetasDto } from './dto/query-tarjetas.dto';
+import { ReverseGeocodeQueryDto } from './dto/reverse-geocode-query.dto';
 import { UpdateTarjetaDto } from './dto/update-tarjeta.dto';
+import { TarjetasGeocodingService } from './tarjetas-geocoding.service';
 import { TarjetasService } from './tarjetas.service';
 
 const requestValidationPipe = new ValidationPipe({
@@ -38,7 +40,10 @@ const requestValidationPipe = new ValidationPipe({
 @ApiTags('tarjetas')
 @Controller('tarjetas')
 export class TarjetasController {
-  constructor(private readonly tarjetasService: TarjetasService) {}
+  constructor(
+    private readonly tarjetasService: TarjetasService,
+    private readonly tarjetasGeocodingService: TarjetasGeocodingService,
+  ) {}
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -58,7 +63,12 @@ export class TarjetasController {
 
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.OFICIAL, UserRole.CONSULTA)
+  @Roles(
+    UserRole.OFICIAL,
+    UserRole.CONSULTA,
+    UserRole.SUPERVISION,
+    UserRole.DIRECTOR,
+  )
   @ApiBearerAuth('jwt-auth')
   @ApiOperation({ summary: 'Listar tarjetas informativas con paginacion' })
   @ApiResponse({ status: 200, description: 'Lista de tarjetas' })
@@ -68,9 +78,41 @@ export class TarjetasController {
     return this.tarjetasService.findAll(query);
   }
 
+  @Get('geocoding/reverse')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(
+    UserRole.OFICIAL,
+    UserRole.CONSULTA,
+    UserRole.SUPERVISION,
+    UserRole.DIRECTOR,
+  )
+  @ApiBearerAuth('jwt-auth')
+  @ApiOperation({
+    summary: 'Resolver direccion aproximada a partir de coordenadas',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Direccion devuelta por el proveedor configurado',
+  })
+  @ApiResponse({ status: 404, description: 'No se encontro una direccion' })
+  @ApiResponse({
+    status: 503,
+    description: 'No fue posible consultar el proveedor de geocodificacion',
+  })
+  async reverseGeocode(
+    @Query(requestValidationPipe) query: ReverseGeocodeQueryDto,
+  ) {
+    return this.tarjetasGeocodingService.reverseGeocode(query.lat, query.lng);
+  }
+
   @Get(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.OFICIAL, UserRole.CONSULTA)
+  @Roles(
+    UserRole.OFICIAL,
+    UserRole.CONSULTA,
+    UserRole.SUPERVISION,
+    UserRole.DIRECTOR,
+  )
   @ApiBearerAuth('jwt-auth')
   @ApiOperation({ summary: 'Obtener una tarjeta por ID' })
   @ApiParam({ name: 'id', description: 'UUID de la tarjeta' })
